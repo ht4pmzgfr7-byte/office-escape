@@ -7,22 +7,24 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { GameScene } from './scenes/GameScene';
 import { GameOverScene } from './scenes/GameOverScene';
 import { VictoryScene } from './scenes/VictoryScene';
+import { W, H, K } from './view';
 
 export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameConfig {
   return {
     type: Phaser.AUTO,
     parent,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: '#12122a',
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: 960,
-      height: 540
+      width: W * K,
+      height: H * K
     },
-    physics: {
-      default: 'arcade',
-      arcade: { gravity: { x: 0, y: 0 }, debug: false }
+    render: {
+      antialias: true,
+      powerPreference: 'high-performance'
     },
+    input: { activePointers: 3 },
     scene: [
       BootScene,
       MenuScene,

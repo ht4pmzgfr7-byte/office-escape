@@ -1,60 +1,62 @@
 import Phaser from 'phaser';
-
-export type SwipeDirection = 'up' | 'down' | 'tap';
+import { K } from '../view';
 
 /**
- * Erkennt Swipe-Up, Swipe-Down und Tap zuverlässig auf Touch-Geräten.
- * Funktioniert auch mit Maus (für Desktop-Tests im Browser).
+ * Eingabe wie bei modernen Runnern:
+ *  - Jeder Touch/Tap springt SOFORT (kein Warten bis zum Loslassen)
+ *  - Wischen nach unten rutscht (wird schon während der Bewegung erkannt)
+ * Funktioniert auch mit Maus (Desktop-Test).
  */
 export class SwipeInput {
   private scene: Phaser.Scene;
-  private startX = 0;
   private startY = 0;
-  private startTime = 0;
+  private startX = 0;
   private active = false;
+  private fired = false;
 
-  private readonly SWIPE_THRESHOLD = 28; // px
-  private readonly TAP_MAX_DURATION = 220; // ms
-  private readonly TAP_MAX_MOVE = 12; // px
+  // Schwelle in Canvas-Pixeln (Canvas ist K-fach aufgelöst)
+  private readonly SWIPE_PX = 17 * K;
 
-  public onSwipe: ((dir: SwipeDirection) => void) | null = null;
+  public onPress: (() => void) | null = null;
+  public onSwipeDown: (() => void) | null = null;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.scene.input.on('pointerdown', this.handleDown, this);
-    this.scene.input.on('pointerup', this.handleUp, this);
-    this.scene.input.on('pointerupoutside', this.handleUp, this);
+    scene.input.on('pointerdown', this.handleDown, this);
+    scene.input.on('pointermove', this.handleMove, this);
+    scene.input.on('pointerup', this.handleUp, this);
+    scene.input.on('pointerupoutside', this.handleUp, this);
   }
 
-  private handleDown(pointer: Phaser.Input.Pointer) {
-    this.startX = pointer.x;
-    this.startY = pointer.y;
-    this.startTime = this.scene.time.now;
-    this.active = true;
-  }
-
-  private handleUp(pointer: Phaser.Input.Pointer) {
-    if (!this.active) return;
-    this.active = false;
-
-    const dx = pointer.x - this.startX;
-    const dy = pointer.y - this.startY;
-    const dt = this.scene.time.now - this.startTime;
-    const absDx = Math.abs(dx);
-    const absDy = Math.abs(dy);
-
-    if (dt <= this.TAP_MAX_DURATION && absDx < this.TAP_MAX_MOVE && absDy < this.TAP_MAX_MOVE) {
-      this.onSwipe?.('tap');
+  private handleDown(pointer: Phaser.Input.Pointer, over?: Phaser.GameObjects.GameObject[]) {
+    if (over && over.length > 0) {
+      this.active = false; // Touch auf einem Button
       return;
     }
+    this.startX = pointer.x;
+    this.startY = pointer.y;
+    this.active = true;
+    this.fired = false;
+    this.onPress?.();
+  }
 
-    if (absDy > absDx && absDy > this.SWIPE_THRESHOLD) {
-      this.onSwipe?.(dy < 0 ? 'up' : 'down');
+  private handleMove(pointer: Phaser.Input.Pointer) {
+    if (!this.active || this.fired || !pointer.isDown) return;
+    const dy = pointer.y - this.startY;
+    const dx = pointer.x - this.startX;
+    if (dy > this.SWIPE_PX && dy > Math.abs(dx) * 1.1) {
+      this.fired = true;
+      this.onSwipeDown?.();
     }
+  }
+
+  private handleUp() {
+    this.active = false;
   }
 
   destroy() {
     this.scene.input.off('pointerdown', this.handleDown, this);
+    this.scene.input.off('pointermove', this.handleMove, this);
     this.scene.input.off('pointerup', this.handleUp, this);
     this.scene.input.off('pointerupoutside', this.handleUp, this);
   }

@@ -1,96 +1,154 @@
 import Phaser from 'phaser';
 import { ObstacleType } from '../../config/levels';
+import { NPC_RIGS } from '../../config/characters';
+import { OBSTACLE_VISUALS, ObstacleVisual } from '../../config/obstacles';
+import { ensureObstacleTextures } from '../art/obstacleArt';
+import { Rig, RigMode } from '../characters/Rig';
+import { pic } from '../view';
 
-export interface ObstacleVisual {
-  width: number;
-  height: number;
-  color: number;
-  label: string;
-  requiredAction: 'jump' | 'slide' | 'either';
-  yOffset: number; // 0 = auf dem Boden, negative Werte = schwebend
-  moves?: boolean;
-}
+export { OBSTACLE_VISUALS };
+export type { ObstacleVisual };
 
-// Definiert Größe/Verhalten je Hindernistyp. So bleibt Balancing an einer Stelle.
-export const OBSTACLE_VISUALS: Record<ObstacleType, ObstacleVisual> = {
-  box:          { width: 40, height: 40, color: 0xb5834a, label: '📦', requiredAction: 'jump', yOffset: 0 },
-  chair:        { width: 36, height: 50, color: 0x555a66, label: '🪑', requiredAction: 'jump', yOffset: 0 },
-  papers:       { width: 46, height: 22, color: 0xe8e2d0, label: '📄', requiredAction: 'jump', yOffset: 0 },
-  drawer:       { width: 50, height: 34, color: 0x8a6b45, label: '🗄', requiredAction: 'jump', yOffset: 0 },
-  cable:        { width: 60, height: 14, color: 0x2a2a2a, label: '〰️', requiredAction: 'jump', yOffset: 0 },
-  printer:      { width: 56, height: 44, color: 0x444a55, label: '🖨', requiredAction: 'jump', yOffset: 0 },
-  coffee:       { width: 30, height: 34, color: 0x6f4a2f, label: '☕', requiredAction: 'jump', yOffset: 0 },
-  table:        { width: 30, height: 70, color: 0x6d5636, label: '▮', requiredAction: 'slide', yOffset: -30 },
-  npc_stand:    { width: 34, height: 62, color: 0x3d6ea5, label: '🧑', requiredAction: 'jump', yOffset: 0 },
-  npc_arm:      { width: 60, height: 20, color: 0x3d6ea5, label: '🙋', requiredAction: 'slide', yOffset: -34 },
-  rolling_chair:{ width: 36, height: 50, color: 0x555a66, label: '🪑', requiredAction: 'jump', yOffset: 0, moves: true }
-};
-
-interface ActiveObstacle {
+export interface ActiveObstacle {
   container: Phaser.GameObjects.Container;
   type: ObstacleType;
   visual: ObstacleVisual;
   active: boolean;
+  smashing: boolean;
+  rig?: Rig;
+  rigMode: RigMode;
+  /** Geringster vertikaler Abstand zum Spieler beim Überqueren (für "Knapp!") */
+  minClear: number;
+  passed: boolean;
+  spoke: boolean;
 }
 
+const DEPTH = 20;
+
 /**
- * Verwaltet Hindernisse mit Object Pooling, damit während des Spiels
- * keine ständigen neuen GameObjects erzeugt/zerstört werden müssen.
+ * Verwaltet Hindernisse mit Object Pooling. Die Hindernisse haben
+ * bewusst KEINE sichtbare Hitbox-Umrandung – die Kollisionsform ist
+ * unsichtbar und etwas kleiner als die Grafik (fair und verzeihend).
  */
 export class ObstacleManager {
   private scene: Phaser.Scene;
   private pool: ActiveObstacle[] = [];
   private groundY: number;
+  private npcCounter = 0;
 
   constructor(scene: Phaser.Scene, groundY: number) {
     this.scene = scene;
     this.groundY = groundY;
+    ensureObstacleTextures(scene);
   }
 
   spawn(type: ObstacleType, x: number): ActiveObstacle {
-    let obj = this.pool.find(o => !o.active && o.type === type);
     const visual = OBSTACLE_VISUALS[type];
-
+    let obj = this.pool.find(o => !o.active && o.type === type);
     if (!obj) {
-      const container = this.createVisual(visual);
-      obj = { container, type, visual, active: true };
+      obj = this.create(type, visual);
       this.pool.push(obj);
     }
-
     obj.active = true;
+    obj.smashing = false;
+    obj.passed = false;
+    obj.spoke = false;
+    obj.minClear = 999;
     obj.container.setVisible(true);
+    obj.container.setAlpha(1);
+    obj.container.setAngle(0);
     obj.container.setPosition(x, this.groundY + visual.yOffset);
-    obj.container.setData('scored', false);
+    if (obj.rig) {
+      obj.rigMode = type === 'npc_arm' ? 'wave' : Math.random() < 0.5 ? 'point' : 'idle';
+    }
     return obj;
   }
 
-  private createVisual(visual: ObstacleVisual): Phaser.GameObjects.Container {
-    const c = this.scene.add.container(0, 0);
-    const rect = this.scene.add.rectangle(0, -visual.height / 2, visual.width, visual.height, visual.color);
-    rect.setStrokeStyle(2, 0x000000, 0.15);
-    const text = this.scene.add.text(0, -visual.height / 2, visual.label, {
-      fontSize: `${Math.min(visual.width, visual.height) * 0.7}px`
-    });
-    text.setOrigin(0.5);
-    c.add([rect, text]);
-    return c;
+  private create(type: ObstacleType, visual: ObstacleVisual): ActiveObstacle {
+    const scene = this.scene;
+    const c = scene.add.container(0, 0);
+    c.setDepth(DEPTH);
+
+    // Bodenschatten
+    const shadow = pic(scene, 0, -visual.yOffset - 1, 'ob_shadow', 0.5, 0.5);
+    shadow.setScale((visual.width * 1.45) / 100 / 1, 0.9 / 1);
+    shadow.setScale((visual.width * 1.45) / 100, 0.9);
+    c.add(shadow);
+
+    let rig: Rig | undefined;
+    if (visual.npc === 'desk') {
+      const above = 0;
+      const below = visual.below ?? 0;
+      const total = 12 + below;
+      const desk = pic(scene, 0, 0, `ob_${type}`, 0.5, 12 / total);
+      void above;
+      c.add(desk);
+      rig = new Rig(scene, NPC_RIGS[this.npcCounter++ % NPC_RIGS.length], 0, -12);
+      rig.setFlip(-1);
+      c.add(rig.root);
+    } else if (visual.npc === 'stand') {
+      rig = new Rig(scene, NPC_RIGS[this.npcCounter++ % NPC_RIGS.length], 0, 0);
+      rig.setFlip(-1);
+      c.add(rig.root);
+    } else {
+      const above = visual.above ?? 0;
+      const total = visual.height + above;
+      const body = pic(scene, 0, 0, `ob_${type}`, 0.5, 1);
+      void total;
+      c.add(body);
+    }
+
+    return {
+      container: c,
+      type,
+      visual,
+      active: true,
+      smashing: false,
+      rig,
+      rigMode: 'idle',
+      minClear: 999,
+      passed: false,
+      spoke: false
+    };
+  }
+
+  update(dt: number) {
+    for (const o of this.pool) {
+      if (o.active && o.rig) o.rig.update(dt, o.rigMode);
+    }
   }
 
   getActive(): ActiveObstacle[] {
-    return this.pool.filter(o => o.active);
+    return this.pool.filter(o => o.active && !o.smashing);
   }
 
   deactivate(obj: ActiveObstacle) {
     obj.active = false;
+    obj.smashing = false;
     obj.container.setVisible(false);
+    obj.container.setAngle(0);
+    obj.container.setAlpha(1);
   }
 
-  /** Entfernt Hindernisse, die den Bildschirm links verlassen haben */
+  /** Boost-Rempler: Hindernis fliegt weg */
+  smash(obj: ActiveObstacle) {
+    if (obj.smashing) return;
+    obj.smashing = true;
+    this.scene.tweens.add({
+      targets: obj.container,
+      x: obj.container.x + 220,
+      y: obj.container.y - 140,
+      angle: 260,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.deactivate(obj)
+    });
+  }
+
   cullOffscreen(leftBound: number) {
     for (const o of this.pool) {
-      if (o.active && o.container.x < leftBound) {
-        this.deactivate(o);
-      }
+      if (o.active && !o.smashing && o.container.x < leftBound) this.deactivate(o);
     }
   }
 
@@ -98,13 +156,16 @@ export class ObstacleManager {
     for (const o of this.pool) this.deactivate(o);
   }
 
+  /** Unsichtbare, etwas verkleinerte Kollisionsform */
   getBounds(obj: ActiveObstacle): Phaser.Geom.Rectangle {
     const v = obj.visual;
+    const insetX = v.width * 0.14;
+    const insetTop = Math.min(8, v.height * 0.12);
     return new Phaser.Geom.Rectangle(
-      obj.container.x - v.width / 2,
-      obj.container.y - v.height,
-      v.width,
-      v.height
+      obj.container.x - v.width / 2 + insetX,
+      obj.container.y - v.height + insetTop,
+      v.width - insetX * 2,
+      v.height - insetTop
     );
   }
 }

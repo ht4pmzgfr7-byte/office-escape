@@ -1,123 +1,229 @@
 import Phaser from 'phaser';
 import { CharacterDefinition } from '../../config/characters';
+import { Rig, RigMode } from '../characters/Rig';
+import { pic } from '../view';
 
 export type PlayerState = 'run' | 'jump' | 'slide' | 'hit' | 'victory';
 
-const GROUND_Y = 0; // wird relativ zur Szene gesetzt, siehe GameScene
-const JUMP_VELOCITY = -640;
-const GRAVITY = 1800;
-const SLIDE_DURATION = 480; // ms
+// Sprung-Feeling: schneller Aufstieg, noch schnellerer Fall (snappy, wie bei
+// Geometry Dash / Subway Surfers), dazu Eingabe-Puffer und Squash & Stretch.
+const GRAVITY_UP = 2300;
+const GRAVITY_DOWN = 3400;
+const JUMP_VELOCITY = 790;
+const SLIDE_MS = 640;
+const BUFFER_MS = 150;
+const HIT_MS = 420;
+const INVULN_MS = 1700;
 
 export class Player {
-  public sprite: Phaser.GameObjects.Sprite;
+  public rig: Rig;
+  public shadow: Phaser.GameObjects.Image;
+  public x: number;
+  public y: number;
+  public vy = 0;
   public state: PlayerState = 'run';
-  public velocityY = 0;
-  public groundY: number;
-  public hitboxWidth: number;
-  public hitboxHeight: number;
+  public cadence = 1;
+  public invulnerableMs = 0;
+  public boostFlash = false;
 
+  public onJump: (() => void) | null = null;
+  public onLand: ((impact: number) => void) | null = null;
+  public onSlide: (() => void) | null = null;
+
+  private groundY: number;
   private def: CharacterDefinition;
-  private scene: Phaser.Scene;
+  private jumpBuffer = 0;
+  private slideQueued = false;
   private slideTimer = 0;
-  private isDead = false;
+  private hitTimer = 0;
+  private dead = false;
+  private lastJumpAt = -9999;
+  private clock = 0;
 
   constructor(scene: Phaser.Scene, x: number, groundY: number, def: CharacterDefinition) {
-    this.scene = scene;
-    this.def = def;
+    this.x = x;
+    this.y = groundY;
     this.groundY = groundY;
-    this.hitboxWidth = 34;
-    this.hitboxHeight = 56;
+    this.def = def;
 
-    this.sprite = scene.add.sprite(x, groundY, `char_${def.id}_run`, 0);
-    this.sprite.setOrigin(0.5, 1);
-    this.playAnim('run');
+    this.shadow = pic(scene, x, groundY, 'ob_shadow', 0.5, 0.5);
+    this.shadow.setDepth(4);
+    this.shadow.setScale(0.9, 1);
+
+    this.rig = new Rig(scene, { ...def.rig, scale: def.rig.scale * 1.12 }, x, groundY);
+    this.rig.root.setDepth(30);
   }
 
-  private playAnim(state: PlayerState) {
-    const key = `anim_${this.def.id}_${state}`;
-    if (this.scene.anims.exists(key)) {
-      this.sprite.play(key, true);
-    } else {
-      this.sprite.setTexture(`char_${this.def.id}_${state}`, 0);
+  get onGround(): boolean {
+    return this.y >= this.groundY - 0.5;
+  }
+
+  /** Antippen / Wischen nach oben */
+  jump(): boolean {
+    if (this.dead || this.state === 'victory') return false;
+    if (this.state === 'hit') {
+      this.jumpBuffer = BUFFER_MS;
+      return false;
     }
+    if (this.onGround) {
+      this.startJump();
+      return true;
+    }
+    this.jumpBuffer = BUFFER_MS; // kurz vor der Landung gedrückt -> springt sofort nach Landung
+    return false;
   }
 
-  jump() {
-    if (this.isDead) return;
-    if (this.state === 'jump') return; // kein Doppelsprung
+  private startJump() {
     if (this.state === 'slide') this.endSlide();
     this.state = 'jump';
-    this.velocityY = JUMP_VELOCITY * this.def.stats.jumpMultiplier;
-    this.playAnim('jump');
+    this.vy = -JUMP_VELOCITY * this.def.stats.jumpMultiplier;
+    this.y -= 1;
+    this.slideQueued = false;
+    this.lastJumpAt = this.clock;
+    this.rig.squash(0.8, 1.25);
+    this.onJump?.();
   }
 
+  /** Wischen nach unten: rutschen. In der Luft = schneller Sturz + Rutschen bei Landung. */
   slide() {
-    if (this.isDead) return;
-    if (this.state === 'jump') return; // kein Rutschen in der Luft
+    if (this.dead || this.state === 'victory' || this.state === 'hit') return;
+    if (this.state === 'jump' || !this.onGround) {
+      this.vy = Math.max(this.vy, 1100);
+      this.slideQueued = true;
+      return;
+    }
+    this.startSlide();
+  }
+
+  private startSlide() {
     this.state = 'slide';
-    this.slideTimer = SLIDE_DURATION;
-    this.hitboxHeight = 30;
-    this.sprite.y = this.groundY;
-    this.playAnim('slide');
+    this.slideTimer = SLIDE_MS;
+    this.slideQueued = false;
+    this.rig.squash(1.1, 0.9);
+    this.onSlide?.();
   }
 
   private endSlide() {
-    this.state = 'run';
-    this.hitboxHeight = 56;
-    this.playAnim('run');
+    if (this.state === 'slide') this.state = 'run';
   }
 
-  hit() {
-    if (this.isDead) return;
-    this.isDead = true;
+  /** Wurde durch denselben Finger-Druck gerade gesprungen? Dann Sprung zurücknehmen (Wischen nach unten). */
+  cancelRecentJump(): boolean {
+    if (this.state === 'jump' && this.clock - this.lastJumpAt < 170) {
+      this.y = this.groundY;
+      this.vy = 0;
+      this.state = 'run';
+      this.rig.squash(1, 1);
+      return true;
+    }
+    return false;
+  }
+
+  /** Stolpern: kurz hinfallen, dann mit Schutzzeit weiterlaufen */
+  hurt() {
+    if (this.dead) return;
     this.state = 'hit';
-    this.playAnim('hit');
+    this.hitTimer = HIT_MS;
+    this.invulnerableMs = INVULN_MS;
+    this.y = this.groundY;
+    this.vy = 0;
+    this.slideQueued = false;
+    this.rig.setOuch(true);
+    this.rig.squash(1.2, 0.85);
+  }
+
+  setDead() {
+    this.dead = true;
+    this.state = 'hit';
+    this.hitTimer = Infinity;
+    this.rig.setOuch(true);
   }
 
   victory() {
-    this.isDead = true;
+    this.dead = true;
     this.state = 'victory';
-    this.playAnim('victory');
+    this.rig.setOuch(false);
   }
 
-  reset(x: number) {
-    this.isDead = false;
-    this.state = 'run';
-    this.velocityY = 0;
-    this.hitboxHeight = 56;
-    this.sprite.x = x;
-    this.sprite.y = this.groundY;
-    this.playAnim('run');
+  isDead(): boolean {
+    return this.dead;
   }
 
-  update(deltaMs: number) {
-    if (this.isDead) return;
+  update(dt: number) {
+    this.clock += dt;
+    const s = dt / 1000;
+
+    if (this.invulnerableMs > 0) this.invulnerableMs -= dt;
+    if (this.jumpBuffer > 0) this.jumpBuffer -= dt;
 
     if (this.state === 'jump') {
-      this.velocityY += GRAVITY * (deltaMs / 1000);
-      this.sprite.y += this.velocityY * (deltaMs / 1000);
-      if (this.sprite.y >= this.groundY) {
-        this.sprite.y = this.groundY;
-        this.velocityY = 0;
+      this.vy += (this.vy < 0 ? GRAVITY_UP : GRAVITY_DOWN) * s;
+      this.y += this.vy * s;
+      if (this.y >= this.groundY) {
+        const impact = this.vy;
+        this.y = this.groundY;
+        this.vy = 0;
         this.state = 'run';
-        this.playAnim('run');
+        this.rig.squash(1.25, 0.78);
+        this.onLand?.(impact);
+        if (this.slideQueued) {
+          this.startSlide();
+        } else if (this.jumpBuffer > 0) {
+          this.jumpBuffer = 0;
+          this.startJump();
+        }
       }
     } else if (this.state === 'slide') {
-      this.slideTimer -= deltaMs;
-      if (this.slideTimer <= 0) {
-        this.endSlide();
+      this.slideTimer -= dt;
+      if (this.slideTimer <= 0) this.endSlide();
+    } else if (this.state === 'hit' && !this.dead) {
+      this.hitTimer -= dt;
+      if (this.hitTimer <= 0) {
+        this.state = 'run';
+        this.rig.setOuch(false);
+        if (this.jumpBuffer > 0) {
+          this.jumpBuffer = 0;
+          this.startJump();
+        }
       }
     }
+
+    const mode: RigMode =
+      this.state === 'jump' ? 'jump' : this.state === 'slide' ? 'slide' : this.state === 'hit' ? 'hit' : this.state === 'victory' ? 'victory' : 'run';
+    this.rig.update(dt, mode, this.vy, this.cadence);
+    this.rig.root.setPosition(this.x, this.y);
+
+    // Blinken während der Schutzzeit
+    if (this.invulnerableMs > 0 && !this.dead && !this.boostFlash) {
+      this.rig.root.setAlpha(Math.floor(this.clock / 90) % 2 === 0 ? 0.35 : 1);
+    } else {
+      this.rig.root.setAlpha(1);
+    }
+
+    // Schatten schrumpft mit der Höhe
+    const h = this.groundY - this.y;
+    const sc = Math.max(0.45, 1 - h / 300);
+    this.shadow.setPosition(this.x + 4, this.groundY + 2);
+    this.shadow.setScale(0.95 * sc, sc);
+    this.shadow.setAlpha(0.5 + 0.5 * sc);
   }
 
-  /** Rechteck-Hitbox in Weltkoordinaten (Sprite-Origin ist unten-mittig) */
+  /** Unsichtbare, verzeihende Kollisionsform */
   getBounds(): Phaser.Geom.Rectangle {
-    const x = this.sprite.x - this.hitboxWidth / 2;
-    const y = this.sprite.y - this.hitboxHeight;
-    return new Phaser.Geom.Rectangle(x, y, this.hitboxWidth, this.hitboxHeight);
+    if (this.state === 'slide') {
+      return new Phaser.Geom.Rectangle(this.x - 24, this.y - 22, 46, 22);
+    }
+    return new Phaser.Geom.Rectangle(this.x - 11, this.y - 48, 22, 48);
+  }
+
+  /** Brust-/Mittelpunkt (für Münzen-Einsammeln) */
+  getCenter(): { x: number; y: number } {
+    if (this.state === 'slide') return { x: this.x, y: this.y - 14 };
+    return { x: this.x, y: this.y - 34 };
   }
 
   destroy() {
-    this.sprite.destroy();
+    this.rig.destroy();
+    this.shadow.destroy();
   }
 }

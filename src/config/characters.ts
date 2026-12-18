@@ -1,12 +1,34 @@
 // Zentrale Charakter-Konfiguration.
-// Alle drei Charaktere sind vollständig eigenständige, frei erfundene
-// Cartoon-Figuren (keine realen Personen, kein Bildmaterial Dritter).
-// Die Sprites werden zur Laufzeit prozedural (Canvas) gezeichnet, siehe
-// src/game/characters/SpriteFactory.ts. Das erlaubt es, die Platzhalter
-// später 1:1 durch fertige PNG-Sprite-Sheets zu ersetzen, ohne die
-// Spiellogik anzufassen (siehe README, Abschnitt "Assets ersetzen").
+// Alle Figuren sind frei erfundene Cartoon-Charaktere (keine realen Personen,
+// kein Bildmaterial Dritter). Sie werden prozedural gezeichnet und als
+// "Rig" (Körperteile, die einzeln animiert werden) bewegt, siehe
+// src/game/characters/Rig.ts.
 
 export type CharacterId = 'flitzer' | 'chef' | 'gemuetlicher';
+
+export interface RigSpec {
+  /** Präfix für die Texturen */
+  id: string;
+  kind: 'human' | 'hamster';
+  /** Hautfarbe bzw. Fellfarbe */
+  skin: number;
+  /** Hamster: helle Bauch-/Wangenfarbe */
+  belly?: number;
+  outfit: number;
+  outfit2: number;
+  pants: number;
+  shoes: number;
+  hair?: number;
+  hairStyle?: 'short' | 'parted' | 'bald';
+  tie?: number;
+  emblem?: string;
+  /** Körperbreite (1 = normal) */
+  width?: number;
+  /** Anzeige-Skalierung des gesamten Rigs */
+  scale: number;
+  /** Böser Gesichtsausdruck, rote Augen, Anzug (Boss) */
+  angry?: boolean;
+}
 
 export interface CharacterStats {
   /** Multiplikator auf die Grundgeschwindigkeit des Levels */
@@ -20,16 +42,12 @@ export interface CharacterDefinition {
   name: string;
   tagline: string;
   description: string;
-  /** Primärfarbe des Körpers/Outfits (Hex) */
   primaryColor: number;
-  /** Sekundärfarbe für Details */
   secondaryColor: number;
-  /** true = Hamster-Körper (Charakter 2), false = humanoider Cartoon-Körper */
   isHamster: boolean;
-  /** Ein Buchstabe/Symbol auf der Kleidung, optional */
   emblem?: string;
   stats: CharacterStats;
-  assetFolder: string;
+  rig: RigSpec;
 }
 
 export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
@@ -37,38 +55,134 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     id: 'flitzer',
     name: 'Der Flitzer',
     tagline: 'Schnell und wendig.',
-    description:
-      'Ist schon gedanklich beim Feierabend, bevor die Mittagspause vorbei ist.',
-    primaryColor: 0x2f6fed, // Blau
+    description: 'Ist gedanklich schon im Feierabend, bevor die Mittagspause vorbei ist.',
+    primaryColor: 0x2f6fed,
     secondaryColor: 0x1a4bb8,
     isHamster: false,
     stats: { speedMultiplier: 1.08, jumpMultiplier: 1.0 },
-    assetFolder: 'characters/char1'
+    rig: {
+      id: 'flitzer',
+      kind: 'human',
+      skin: 0xf2c396,
+      outfit: 0x2f6fed,
+      outfit2: 0xffffff,
+      pants: 0x2b3350,
+      shoes: 0xf5f5f5,
+      hair: 0x3b2b20,
+      hairStyle: 'parted',
+      tie: 0xffd23f,
+      scale: 0.86
+    }
   },
   chef: {
     id: 'chef',
     name: 'Der Chef',
-    tagline: 'Bereit für den Feierabend.',
-    description:
-      'Ein pelziger Hamster im roten Hoodie mit großem "A" – der auffälligste im Büro.',
-    primaryColor: 0xe23b3b, // Rot
+    tagline: 'Pelzig. Rot. Entschlossen.',
+    description: 'Ein Hamster im roten Hoodie mit großem "A" – der Auffälligste im ganzen Büro.',
+    primaryColor: 0xe23b3b,
     secondaryColor: 0x9c1f1f,
     isHamster: true,
     emblem: 'A',
     stats: { speedMultiplier: 1.0, jumpMultiplier: 1.0 },
-    assetFolder: 'characters/char2'
+    rig: {
+      id: 'chef',
+      kind: 'hamster',
+      skin: 0xd9a55f,
+      belly: 0xf7e3c4,
+      outfit: 0xe23b3b,
+      outfit2: 0xffe9e9,
+      pants: 0xd9a55f,
+      shoes: 0xd9a55f,
+      emblem: 'A',
+      scale: 0.84
+    }
   },
   gemuetlicher: {
     id: 'gemuetlicher',
     name: 'Der Gemütliche',
-    tagline: 'Langsam, aber entspannt.',
+    tagline: 'Springt höher, rennt gemütlicher.',
     description: 'Groß, kräftig, unaufgeregt – kommt trotzdem immer an.',
-    primaryColor: 0x2fa84f, // Grün
+    primaryColor: 0x2fa84f,
     secondaryColor: 0x1c6e33,
     isHamster: false,
-    stats: { speedMultiplier: 0.94, jumpMultiplier: 1.12 },
-    assetFolder: 'characters/char3'
+    stats: { speedMultiplier: 0.94, jumpMultiplier: 1.1 },
+    rig: {
+      id: 'gemuetlicher',
+      kind: 'human',
+      skin: 0xe0a97a,
+      outfit: 0x2fa84f,
+      outfit2: 0xe8f5e9,
+      pants: 0x5b4a3a,
+      shoes: 0x3a2f28,
+      hair: 0x151515,
+      hairStyle: 'short',
+      width: 1.3,
+      scale: 0.9
+    }
   }
 };
 
 export const CHARACTER_ORDER: CharacterId[] = ['flitzer', 'chef', 'gemuetlicher'];
+
+/** Der große böse Verfolger-Hamster (frei erfunden, "Der Boss"). */
+export const BOSS_RIG: RigSpec = {
+  id: 'boss',
+  kind: 'hamster',
+  skin: 0x6b4a3a,
+  belly: 0xb99a7c,
+  outfit: 0x2a2d3c,
+  outfit2: 0xc0392b,
+  pants: 0x6b4a3a,
+  shoes: 0x6b4a3a,
+  scale: 1.9,
+  angry: true
+};
+
+/** Büro-Kollegen (NPC-Hindernisse und Deko) */
+export const NPC_RIGS: RigSpec[] = [
+  {
+    id: 'npc1',
+    kind: 'human',
+    skin: 0xf0c8a0,
+    outfit: 0xb7c4d9,
+    outfit2: 0xffffff,
+    pants: 0x3c3f4a,
+    shoes: 0x222222,
+    hair: 0x8a5a2b,
+    hairStyle: 'parted',
+    tie: 0xc0392b,
+    scale: 0.86
+  },
+  {
+    id: 'npc2',
+    kind: 'human',
+    skin: 0xb97d56,
+    outfit: 0xf2e6d0,
+    outfit2: 0xffffff,
+    pants: 0x4a4a5e,
+    shoes: 0x2a2a2a,
+    hair: 0x1a1a1a,
+    hairStyle: 'short',
+    tie: 0x2f6fed,
+    scale: 0.86
+  },
+  {
+    id: 'npc3',
+    kind: 'human',
+    skin: 0xf4d3b5,
+    outfit: 0xd96a8a,
+    outfit2: 0xffffff,
+    pants: 0x2f3347,
+    shoes: 0x5b2a3a,
+    hair: 0xd8b24a,
+    hairStyle: 'parted',
+    scale: 0.86
+  }
+];
+
+/** Hamster-Kollegen im Hintergrund */
+export const WORKER_RIGS: RigSpec[] = [
+  { id: 'wk1', kind: 'hamster', skin: 0xd9a55f, belly: 0xf7e3c4, outfit: 0x7aa7d9, outfit2: 0xffffff, pants: 0xd9a55f, shoes: 0xd9a55f, scale: 0.8 },
+  { id: 'wk2', kind: 'hamster', skin: 0xeeeeee, belly: 0xffffff, outfit: 0x9bd59b, outfit2: 0xffffff, pants: 0xeeeeee, shoes: 0xeeeeee, scale: 0.8 },
+  { id: 'wk3', kind: 'hamster', skin: 0x8a6a52, belly: 0xe2cdb0, outfit: 0xe5b84a, outfit2: 0xffffff, pants: 0x8a6a52, shoes: 0x8a6a52, scale: 0.8 }
+];

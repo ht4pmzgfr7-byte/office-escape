@@ -3,16 +3,29 @@ import { SCENES } from './SceneKeys';
 import { CHARACTER_ORDER, CHARACTERS, CharacterId } from '../../config/characters';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
+import { Rig } from '../characters/Rig';
 import { makeButton } from '../../ui/Button';
+import { backdrop, cardTexture } from '../../ui/UiArt';
+import { FONT_BOLD, H, W, pic, setupCamera, txt } from '../view';
 
 interface SceneData {
   pickOnly?: boolean;
 }
 
+interface Card {
+  id: CharacterId;
+  bg: Phaser.GameObjects.Image;
+  cont: Phaser.GameObjects.Container;
+  rig: Rig;
+}
+
+const CW = 232;
+const CH = 330;
+
 export class CharacterSelectScene extends Phaser.Scene {
   private audio!: AudioSystem;
   private selected: CharacterId = 'flitzer';
-  private cards: Phaser.GameObjects.Container[] = [];
+  private cards: Card[] = [];
   private pickOnly = false;
 
   constructor() {
@@ -21,99 +34,80 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   init(data: SceneData) {
     this.pickOnly = !!data?.pickOnly;
+    this.cards = [];
   }
 
   create() {
+    setupCamera(this);
     this.audio = new AudioSystem(this);
     this.selected = SaveSystem.getSelectedCharacter();
-    const { width, height } = this.scale;
+    backdrop(this, 0x2b2f6b, 0x12122a);
 
-    this.cameras.main.setBackgroundColor('#16213e');
+    txt(this, W / 2, 38, 'CHARAKTER WÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 7 }).setOrigin(0.5);
 
-    this.add
-      .text(width / 2, height * 0.1, 'CHARAKTER WÄHLEN', {
-        fontFamily: 'Arial Black, Arial, sans-serif',
-        fontSize: `${Math.round(width * 0.06)}px`,
-        color: '#ffd23f'
-      })
-      .setOrigin(0.5);
+    CHARACTER_ORDER.forEach((id, i) => {
+      this.cards.push(this.buildCard(id, W / 2 + (i - 1) * 262, H * 0.55));
+    });
+    this.refresh();
 
-    const cardW = Math.min(180, width * 0.27);
-    const spacing = cardW + 20;
-    const startX = width / 2 - spacing;
-    const cardY = height * 0.48;
-
-    this.cards = CHARACTER_ORDER.map((id, i) => this.buildCard(id, startX + i * spacing, cardY, cardW));
-    this.refreshSelection();
-
-    makeButton(this, width / 2, height * 0.86, this.pickOnly ? 'ÜBERNEHMEN' : 'WEITER', () => {
+    makeButton(this, W / 2, H - 38, this.pickOnly ? 'ÜBERNEHMEN' : 'WEITER', () => {
       this.audio.play('button_click');
       SaveSystem.setSelectedCharacter(this.selected);
-      if (this.pickOnly) {
-        this.scene.start(SCENES.MENU);
-      } else {
-        this.scene.start(SCENES.LEVEL_SELECT);
-      }
-    });
+      if (this.pickOnly) this.scene.start(SCENES.MENU);
+      else this.scene.start(SCENES.LEVEL_SELECT);
+    }, { width: 300, height: 56, color: 0x2fa84f });
 
-    makeButton(this, width * 0.15, height * 0.1, '←', () => {
+    makeButton(this, 64, 38, '‹', () => {
       this.scene.start(SCENES.MENU);
-    }, { width: 50, height: 50, color: 0x444a55 });
+    }, { width: 64, height: 50, color: 0x555b73, fontSize: 34 });
   }
 
-  private buildCard(id: CharacterId, x: number, y: number, w: number): Phaser.GameObjects.Container {
+  private buildCard(id: CharacterId, x: number, y: number): Card {
     const def = CHARACTERS[id];
-    const container = this.add.container(x, y);
-
-    const bg = this.add.rectangle(0, 0, w, w * 1.5, 0x232946, 1);
-    bg.setStrokeStyle(4, def.primaryColor, 1);
+    const cont = this.add.container(x, y);
+    const bg = pic(this, 0, 0, cardTexture(this, CW, CH, 0x262b5c, 0x4a4f8a));
     bg.setInteractive({ useHandCursor: true });
+    cont.add(bg);
 
-    const sprite = this.add.sprite(0, w * 0.2, `char_${id}_idle`, 0);
-    sprite.setScale(w / 90);
-    sprite.play(`anim_${id}_idle`);
+    const floor = this.add.ellipse(0, 62, 120, 16, 0x000000, 0.35);
+    cont.add(floor);
+    const rig = new Rig(this, { ...def.rig, scale: def.rig.scale * 1.3 }, 0, 62);
+    cont.add(rig.root);
 
-    const name = this.add.text(0, w * 0.55, def.name, {
-      fontFamily: 'Arial, sans-serif',
-      fontSize: '16px',
-      fontStyle: 'bold',
-      color: '#ffffff'
-    });
-    name.setOrigin(0.5);
+    cont.add(txt(this, 0, -CH / 2 + 24, def.name, 22, '#ffffff').setOrigin(0.5));
+    cont.add(
+      txt(this, 0, 82, def.tagline, 13, '#b8bcd8', { align: 'center', wordWrap: { width: CW - 24 } }).setOrigin(0.5, 0)
+    );
 
-    const tagline = this.add.text(0, w * 0.68, def.tagline, {
-      fontFamily: 'sans-serif',
-      fontSize: '12px',
-      color: '#b8bcd8',
-      align: 'center',
-      wordWrap: { width: w - 12 }
-    });
-    tagline.setOrigin(0.5);
-
-    container.add([bg, sprite, name, tagline]);
+    // Werte-Balken
+    const stat = (label: string, v: number, yy: number) => {
+      cont.add(txt(this, -CW / 2 + 22, yy, label, 12, '#d0d6ff').setOrigin(0, 0.5));
+      cont.add(this.add.rectangle(-10, yy, 110, 8, 0x000000, 0.4).setOrigin(0, 0.5));
+      cont.add(this.add.rectangle(-10, yy, 110 * Phaser.Math.Clamp(v, 0.1, 1), 8, def.primaryColor, 1).setOrigin(0, 0.5));
+    };
+    stat('TEMPO', (def.stats.speedMultiplier - 0.85) / 0.3, 124);
+    stat('SPRUNG', (def.stats.jumpMultiplier - 0.92) / 0.2, 146);
 
     bg.on('pointerup', () => {
       this.audio.play('character_select');
       this.selected = id;
-      this.refreshSelection();
+      this.refresh();
     });
 
-    container.setData('id', id);
-    container.setData('bg', bg);
-    return container;
+    return { id, bg, cont, rig };
   }
 
-  private refreshSelection() {
+  private refresh() {
     this.cards.forEach(card => {
-      const id = card.getData('id') as CharacterId;
-      const bg = card.getData('bg') as Phaser.GameObjects.Rectangle;
-      const isSelected = id === this.selected;
-      this.tweens.add({
-        targets: card,
-        scale: isSelected ? 1.08 : 1.0,
-        duration: 150
-      });
-      bg.setFillStyle(isSelected ? 0x2e3768 : 0x232946, 1);
+      const sel = card.id === this.selected;
+      const def = CHARACTERS[card.id];
+      card.bg.setTexture(cardTexture(this, CW, CH, sel ? 0x34397a : 0x262b5c, sel ? 0xffd23f : def.secondaryColor, sel));
+      this.tweens.add({ targets: card.cont, scale: sel ? 1.06 : 0.97, duration: 160, ease: 'Back.easeOut' });
     });
+  }
+
+  update(_t: number, delta: number) {
+    const dt = Math.min(delta, 50);
+    this.cards.forEach(c => c.rig.update(dt, c.id === this.selected ? 'run' : 'idle', 0, 0.9));
   }
 }
