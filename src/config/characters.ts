@@ -1,6 +1,6 @@
 // Zentrale Charakter-Konfiguration.
-// Alle Figuren sind frei erfundene Cartoon-Charaktere (keine realen Personen,
-// kein Bildmaterial Dritter). Sie werden prozedural gezeichnet und als
+// Die Figuren sind Cartoon-Charaktere, die dem Titelbild des Spiels nachempfunden
+// sind. Sie werden prozedural gezeichnet (kein fremdes Bildmaterial) und als
 // "Rig" (Körperteile, die einzeln animiert werden) bewegt, siehe
 // src/game/characters/Rig.ts.
 
@@ -19,7 +19,11 @@ export interface RigSpec {
   pants: number;
   shoes: number;
   hair?: number;
-  hairStyle?: 'short' | 'parted' | 'bald';
+  hairStyle?: 'short' | 'parted' | 'bald' | 'fade' | 'curly';
+  /** Bartfarbe (Stoppelbart/Vollbart) */
+  beard?: number;
+  /** Kapuzenpulli statt Hemd */
+  hoodie?: boolean;
   tie?: number;
   emblem?: string;
   /** Körperbreite (1 = normal) */
@@ -63,14 +67,15 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     rig: {
       id: 'flitzer',
       kind: 'human',
-      skin: 0xf2c396,
+      skin: 0xf0b98e,
       outfit: 0x2f6fed,
-      outfit2: 0xffffff,
+      outfit2: 0x1f56c4,
       pants: 0x2b3350,
       shoes: 0xf5f5f5,
-      hair: 0x3b2b20,
-      hairStyle: 'parted',
-      tie: 0xffd23f,
+      hair: 0x3a281d,
+      hairStyle: 'fade',
+      beard: 0x4a3426,
+      hoodie: true,
       scale: 0.86
     }
   },
@@ -109,13 +114,14 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
     rig: {
       id: 'gemuetlicher',
       kind: 'human',
-      skin: 0xe0a97a,
-      outfit: 0x2fa84f,
-      outfit2: 0xe8f5e9,
+      skin: 0xeaa874,
+      outfit: 0x3a9a3c,
+      outfit2: 0x2a7a2e,
       pants: 0x5b4a3a,
       shoes: 0x3a2f28,
-      hair: 0x151515,
-      hairStyle: 'short',
+      hair: 0xb07a45,
+      hairStyle: 'curly',
+      hoodie: true,
       width: 1.3,
       scale: 0.9
     }

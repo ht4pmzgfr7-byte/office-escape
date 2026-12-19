@@ -1,7 +1,7 @@
 {
   "name": "office-escape",
   "version": "1.0.0",
-  "description": "Office Escape - a humorous 2D side-scrolling runner built with Phaser 3, TypeScript and Vite",
+  "description": "Flucht aus der Hamsterfabrik - a humorous 2D side-scrolling runner built with Phaser 3, TypeScript and Vite",
   "type": "module",
   "scripts": {
     "dev": "vite",

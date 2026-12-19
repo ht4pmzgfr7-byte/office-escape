@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { IntroScene } from './scenes/IntroScene';
 import { MenuScene } from './scenes/MenuScene';
 import { CharacterSelectScene } from './scenes/CharacterSelectScene';
 import { LevelSelectScene } from './scenes/LevelSelectScene';
@@ -27,6 +28,7 @@ export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameCon
     input: { activePointers: 3 },
     scene: [
       BootScene,
+      IntroScene,
       MenuScene,
       CharacterSelectScene,
       LevelSelectScene,

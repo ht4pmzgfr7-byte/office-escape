@@ -8,8 +8,9 @@ import { OfficeBackground } from '../systems/Background';
 import { Rig } from '../characters/Rig';
 import { Lighting } from '../systems/Lighting';
 import { makeButton } from '../../ui/Button';
-import { fadeIn, go } from '../../ui/transition';
-import { GROUND_Y, H, W, FONT_BOLD, marginL, marginR, pic, setupCamera, txt } from '../view';
+import { createTitleLogo } from '../../ui/TitleLogo';
+import { fadeIn, go, hideSplash } from '../../ui/transition';
+import { GROUND_Y, H, W, marginL, marginR, pic, setupCamera, txt } from '../view';
 
 export class MenuScene extends Phaser.Scene {
   private audio!: AudioSystem;
@@ -24,6 +25,7 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    hideSplash();
     fadeIn(this, 320);
     this.audio = new AudioSystem(this);
     this.bg = new OfficeBackground(this, 'office_basic');
@@ -50,26 +52,9 @@ export class MenuScene extends Phaser.Scene {
     const L = marginL(28) - 28; // Versatz links (Notch)
 
     // Logo
-    const logo1 = txt(this, 28 + L, 36, 'OFFICE', 84, '#ffd23f', {
-      fontFamily: FONT_BOLD,
-      stroke: '#1a1a2e',
-      strokeThickness: 12,
-      shadow: { offsetX: 0, offsetY: 6, color: '#00000066', blur: 0, fill: true }
-    })
-      .setOrigin(0, 0)
-      .setDepth(80);
-    const logo2 = txt(this, 34 + L, 118, 'ESCAPE', 84, '#ffffff', {
-      fontFamily: FONT_BOLD,
-      stroke: '#c0392b',
-      strokeThickness: 12,
-      shadow: { offsetX: 0, offsetY: 6, color: '#00000066', blur: 0, fill: true }
-    })
-      .setOrigin(0, 0)
-      .setDepth(80);
-    logo1.setAngle(-3);
-    logo2.setAngle(-3);
-    this.tweens.add({ targets: [logo1, logo2], scale: 1.03, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    txt(this, 40 + L, 214, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
+    const logo = createTitleLogo(this, 28 + L + 270, 118, 0.94).setDepth(80);
+    this.tweens.add({ targets: logo, scale: 0.97, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    txt(this, 34 + L, 228, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
       .setOrigin(0, 0)
       .setDepth(80);
 
@@ -110,7 +95,7 @@ export class MenuScene extends Phaser.Scene {
       go(this, SCENES.SETTINGS);
     }, { width: 330, height: 50, color: 0x555b73, fontSize: 18 }).setDepth(90);
 
-    txt(this, W - marginR(12), H - 10, 'Fiktives Büro · Fiktive Charaktere', 11, '#9a9ab8').setOrigin(1, 1).setDepth(90);
+    txt(this, W - marginR(12), H - 10, 'Eine erfundene Hamster-Geschichte', 11, '#9a9ab8').setOrigin(1, 1).setDepth(90);
 
     this.audio.startMusic(1);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

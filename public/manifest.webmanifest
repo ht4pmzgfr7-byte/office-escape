@@ -1,7 +1,7 @@
 {
-  "name": "Office Escape",
-  "short_name": "Office Escape",
-  "description": "Ein humorvoller Endless-Runner im Büro – spring, rutsche und entkomme deinem Boss.",
+  "name": "Flucht aus der Hamsterfabrik",
+  "short_name": "Hamsterfabrik",
+  "description": "Ein humorvoller Endless-Runner – spring, rutsche und entkomme dem bösen Hamster-Boss.",
   "lang": "de",
   "start_url": "/office-escape/",
   "scope": "/office-escape/",
@@ -11,7 +11,7 @@
     "standalone"
   ],
   "orientation": "landscape",
-  "background_color": "#12122a",
+  "background_color": "#c4001a",
   "theme_color": "#12122a",
   "categories": [
     "games",

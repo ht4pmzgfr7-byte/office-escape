@@ -9,6 +9,11 @@ export function fadeIn(scene: Phaser.Scene, ms = 260) {
   scene.cameras.main.fadeIn(ms, ...FADE_COLOR);
 }
 
+/** Setzt die Doppeltipp-Sperre zurück (für Szenen, die ohne Einblenden starten) */
+export function resetLeaving(scene: Phaser.Scene) {
+  leaving.delete(scene);
+}
+
 /** Szenenwechsel mit kurzem Ausblenden (Doppeltipps werden ignoriert) */
 export function go(scene: Phaser.Scene, key: string, data?: object, ms = 170) {
   if (leaving.has(scene)) return;
@@ -16,4 +21,12 @@ export function go(scene: Phaser.Scene, key: string, data?: object, ms = 170) {
   scene.input.enabled = false;
   scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => scene.scene.start(key, data));
   scene.cameras.main.fadeOut(ms, ...FADE_COLOR);
+}
+
+/** Blendet das HTML-Startbild (#splash) aus und entfernt es. Mehrfach aufrufbar. */
+export function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  splash.classList.add('gone');
+  window.setTimeout(() => splash.remove(), 500);
 }

@@ -107,18 +107,74 @@ function humanHead(c: Ctx, s: RigSpec, ouch: boolean) {
     hg.addColorStop(0, hex(shade(s.hair, 0.3)));
     hg.addColorStop(1, hex(shade(s.hair, -0.3)));
     c.fillStyle = hg;
-    c.beginPath();
-    if (s.hairStyle === 'short') {
-      c.moveTo(7.2, 23);
-      c.bezierCurveTo(4, 4, 40, 3, 36.8, 23);
-      c.bezierCurveTo(35, 17, 30, 14.5, 22, 14.5);
-      c.bezierCurveTo(14, 14.5, 9, 17, 7.2, 23);
+    if (s.hairStyle === 'curly') {
+      // Lockenkopf: viele überlappende Locken, hell von oben
+      const curls: [number, number, number][] = [
+        [9, 20, 4.2], [11, 13.5, 4.8], [16, 9, 5.2], [22.5, 7, 5.4], [29, 8.5, 5.2], [34.5, 12.5, 4.8],
+        [37, 19, 4.2], [14, 16, 4.4], [21, 13, 4.6], [28, 13, 4.6], [33, 17, 3.8], [18, 11, 4.4], [26, 10.5, 4.4]
+      ];
+      for (const [x, y, r] of curls) sphere(c, x, y, r, r, s.hair);
+      c.strokeStyle = hex(shade(s.hair, -0.35));
+      c.lineWidth = 0.8;
+      for (const [x, y, r] of curls.slice(0, 8)) {
+        c.beginPath();
+        c.arc(x, y, r * 0.55, 0.3, 4.2);
+        c.stroke();
+      }
+    } else if (s.hairStyle === 'fade') {
+      // Kurzer Fade: dichtes Deckhaar oben, an den Seiten nur dunkler Schatten
+      c.beginPath();
+      c.moveTo(8, 21);
+      c.bezierCurveTo(4, 5, 40, 2, 37, 20);
+      c.bezierCurveTo(35, 15, 30, 12.5, 22, 12.5);
+      c.bezierCurveTo(14, 12.5, 10, 15, 8, 21);
+      c.closePath();
+      c.fill();
+      c.fillStyle = hex(shade(s.hair, 0.12));
+      for (let i = 0; i < 7; i++) {
+        c.beginPath();
+        c.moveTo(11 + i * 3.7, 9.4 - Math.sin(i * 0.9) * 0.8);
+        c.lineTo(13.4 + i * 3.7, 5.2);
+        c.lineTo(15 + i * 3.7, 10.4);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = hex(shade(s.hair, -0.1)) + 'a0';
+      c.beginPath();
+      c.ellipse(9.4, 23, 2.6, 5.4, 0, 0, Math.PI * 2);
+      c.ellipse(35.6, 22.5, 2.2, 4.6, 0, 0, Math.PI * 2);
+      c.fill();
     } else {
-      c.moveTo(7, 24);
-      c.bezierCurveTo(2, 2, 42, 0, 37, 22);
-      c.bezierCurveTo(34, 16, 28, 11, 17, 13);
-      c.bezierCurveTo(12, 14, 9, 18, 7, 24);
+      c.beginPath();
+      if (s.hairStyle === 'short') {
+        c.moveTo(7.2, 23);
+        c.bezierCurveTo(4, 4, 40, 3, 36.8, 23);
+        c.bezierCurveTo(35, 17, 30, 14.5, 22, 14.5);
+        c.bezierCurveTo(14, 14.5, 9, 17, 7.2, 23);
+      } else {
+        c.moveTo(7, 24);
+        c.bezierCurveTo(2, 2, 42, 0, 37, 22);
+        c.bezierCurveTo(34, 16, 28, 11, 17, 13);
+        c.bezierCurveTo(12, 14, 9, 18, 7, 24);
+      }
+      c.closePath();
+      c.fill();
     }
+  }
+
+  // Bart (Stoppel-/Vollbart) – unter Augen und Mund gezeichnet
+  if (s.beard !== undefined) {
+    const bg = c.createLinearGradient(0, 26, 0, 40);
+    bg.addColorStop(0, hex(shade(s.beard, 0.1)) + 'cc');
+    bg.addColorStop(1, hex(shade(s.beard, -0.25)));
+    c.fillStyle = bg;
+    c.beginPath();
+    c.moveTo(8.2, 24.5);
+    c.bezierCurveTo(8.5, 34, 14, 40.2, 22, 40.4);
+    c.bezierCurveTo(30, 40.2, 36, 34, 36.4, 24.5);
+    c.bezierCurveTo(34.5, 30, 31, 30.8, 29, 30.2);
+    c.bezierCurveTo(26, 28.6, 18, 28.6, 15, 30.2);
+    c.bezierCurveTo(13, 30.8, 9.8, 30, 8.2, 24.5);
     c.closePath();
     c.fill();
   }
@@ -185,15 +241,51 @@ function humanTorso(c: Ctx, s: RigSpec) {
   c.fillStyle = '#d8c27a';
   rr(c, 20.5, 33, 3.5, 4, 1);
   c.fill();
-  // Kragen
-  c.fillStyle = hex(s.outfit2);
-  c.beginPath();
-  c.moveTo(16, 4.5);
-  c.lineTo(28, 4.5);
-  c.lineTo(22, 13.5);
-  c.closePath();
-  c.fill();
-  if (s.tie !== undefined) {
+  if (s.hoodie) {
+    // Kapuze im Nacken, Zugbänder, Känguru-Tasche und Bündchen
+    const hg = c.createLinearGradient(0, 3, 0, 14);
+    hg.addColorStop(0, hex(shade(s.outfit2, 0.1)));
+    hg.addColorStop(1, hex(shade(s.outfit2, -0.3)));
+    c.fillStyle = hg;
+    c.beginPath();
+    c.moveTo(x + 1.5, 7);
+    c.bezierCurveTo(x + 1, 2, 17, 1.5, 22, 3.4);
+    c.bezierCurveTo(27, 1.5, x + tw - 1, 2, x + tw - 1.5, 7);
+    c.bezierCurveTo(x + tw - 5, 11, 26, 13.5, 22, 14);
+    c.bezierCurveTo(18, 13.5, x + 5, 11, x + 1.5, 7);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 1.1;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(19.4, 12.4);
+    c.lineTo(19, 20);
+    c.moveTo(24.6, 12.4);
+    c.lineTo(25, 20);
+    c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.28)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(x + 4, 24);
+    c.lineTo(x + 2.4, 31.5);
+    c.lineTo(x + tw - 2.4, 31.5);
+    c.lineTo(x + tw - 4, 24);
+    c.stroke();
+    c.fillStyle = hex(shade(s.outfit, -0.22));
+    rr(c, x + 0.5, 30.2, tw - 1, 3, 1.5);
+    c.fill();
+  } else {
+    // Kragen
+    c.fillStyle = hex(s.outfit2);
+    c.beginPath();
+    c.moveTo(16, 4.5);
+    c.lineTo(28, 4.5);
+    c.lineTo(22, 13.5);
+    c.closePath();
+    c.fill();
+  }
+  if (!s.hoodie && s.tie !== undefined) {
     c.fillStyle = hex(s.tie);
     c.beginPath();
     c.moveTo(20.2, 8);
@@ -210,6 +302,15 @@ function humanTorso(c: Ctx, s: RigSpec) {
 }
 
 function humanArm(c: Ctx, s: RigSpec) {
+  if (s.hoodie) {
+    capsule(c, 3, 2, 8, 26, s.outfit, 4);
+    c.fillStyle = hex(shade(s.outfit, -0.28));
+    rr(c, 3, 25, 8, 3.6, 1.8);
+    c.fill();
+    capsule(c, 3.8, 27, 6.4, 5, s.skin, 3);
+    sphere(c, 7, 31.5, 4.3, 4.3, s.skin);
+    return;
+  }
   capsule(c, 3, 2, 8, 17, s.outfit, 4);
   capsule(c, 3.6, 15, 6.8, 15, s.skin, 3.4);
   sphere(c, 7, 31.5, 4.3, 4.3, s.skin);

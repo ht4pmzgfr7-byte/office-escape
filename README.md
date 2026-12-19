@@ -1,20 +1,33 @@
-# Office Escape 🏃‍♂️🚪
+# Flucht aus der Hamsterfabrik 🐹🚪
 
-Ein humorvoller 2D-Side-Scrolling-Runner im **Querformat**: Drei Kollegen
-versuchen, lebend bis zur Ausgangstür des Büros zu kommen, während Kartons,
-Bürostühle, Kabel und gesprächige Mitarbeiter sie aufhalten – und der Chef
-ihnen auf den Fersen ist.
+Ein humorvoller 2D-Side-Scrolling-Runner im **Querformat**: Drei Freunde
+versuchen, lebend bis zur Ausgangstür der Hamsterfabrik zu kommen, während
+Kartons, Bürostühle, Kabel und gesprächige Mitarbeiter sie aufhalten – und
+der böse Hamster-Boss ihnen auf den Fersen ist.
+(Der interne Projekt- und Repository-Name bleibt `office-escape`.)
 
 Gebaut mit **TypeScript + Phaser 3 + Vite**, mobile-first, komplett
 touch-gesteuert und als **installierbare PWA** vorbereitet (funktioniert
 auf dem iPhone-Homescreen ohne App Store). Im Hochformat zeigt das Spiel
 einen Dreh-Hinweis und hält an.
 
-> **Hinweis zu den Charakteren:** Alle drei Charaktere ("Der Flitzer",
-> "Der Chef", "Der Gemütliche") sind vollständig frei erfundene
-> Cartoon-Figuren. Es wird kein Bildmaterial oder Gesicht realer Personen
-> verwendet. Alle Figuren und Requisiten werden prozedural per Canvas
-> gezeichnet (siehe Abschnitt "Charaktere und Grafik").
+> **Hinweis zu den Charakteren:** Das Titelbild (`public/assets/intro/`,
+> App-Icon, Startbilder) zeigt die drei Hauptfiguren. Die Spielfiguren
+> ("Der Flitzer", "Der Chef", "Der Gemütliche") sind dem Titelbild
+> nachempfunden und werden vollständig prozedural per Canvas gezeichnet
+> (siehe Abschnitt "Charaktere und Grafik"). Für eine Veröffentlichung im
+> App Store sollten Bild- und Figurenrechte vorher geklärt werden.
+
+## Ablauf beim Start
+
+1. App öffnen → im Hochformat erscheint der Dreh-Hinweis.
+2. Querformat → das Titelbild erscheint (HTML-Startbild, danach nahtlos die
+   Intro-Szene `IntroScene`).
+3. Intro-Animation: Der Hamster in der Mitte bekommt rote Augen, die beiden
+   anderen wollen in entgegengesetzte Richtungen abhauen, werden
+   zurückgezogen und landen auf dem Hintern.
+4. Titel "Flucht aus der Hamsterfabrik" → Tippen → Hauptmenü.
+   (Ein Tipp während der Animation überspringt sie.)
 
 ---
 
@@ -87,7 +100,7 @@ in eine native App verpackt werden kann:
 - Wenn du bereit bist:
   ```bash
   npm install @capacitor/core @capacitor/cli
-  npx cap init "Office Escape" "com.deinname.officeescape"
+  npx cap init "Flucht aus der Hamsterfabrik" "com.deinname.hamsterfabrik"
   npx cap add ios
   npx cap add android
   npm run build
@@ -187,6 +200,15 @@ Arme und Beine werden prozedural gezeichnet (`characters/Rig.ts`,
 Zeichen-Helfer in `art/draw.ts`) und jeden Frame per Code animiert
 (Laufzyklus, Sprung, Rutschen, Squash & Stretch).
 
+- **Frisuren und Kleidung:** `hairStyle` (`short`, `parted`, `bald`, `fade`,
+  `curly`), `beard` (Bartfarbe) und `hoodie` (Kapuzenpulli) im `rig` einer Figur.
+- **Titelbild, Icon, Intro:** Die Ebenen des Titelbilds (Hintergrundplatte,
+  Figuren mit getrenntem Kopf, Banner) liegen in `public/assets/intro/`, die
+  Animation steht in `src/game/scenes/IntroScene.ts` (Koordinaten in
+  Poster-Pixeln). Das HTML-Startbild ist `public/assets/splash-wide.jpg`, das
+  Home-Screen-Icon `public/assets/apple-touch-icon.png` (Quelle:
+  `store/icon-1024.png`), die iOS-Startbilder liegen in
+  `public/assets/splash/`.
 - **Neuer Charakter:** `CharacterId` und den Eintrag in `CHARACTERS` in
   `src/config/characters.ts` ergänzen (Farben, Frisur, Stats, `rig`).
   Menüs und Spiel greifen ihn automatisch auf.

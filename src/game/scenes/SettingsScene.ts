@@ -35,12 +35,12 @@ export class SettingsScene extends Phaser.Scene {
     // Rechte Karte: Über das Spiel
     const rx = W / 2 + 215;
     glassPanel(this, rx, 190, 400, 208, 0x10143a, 0.5);
-    txt(this, rx - 170, 120, `ÜBER OFFICE ESCAPE  ·  VERSION ${__APP_VERSION__}`, 15, '#9fb4ff').setOrigin(0, 0.5);
+    txt(this, rx - 170, 120, `ÜBER DAS SPIEL  ·  VERSION ${__APP_VERSION__}`, 15, '#9fb4ff').setOrigin(0, 0.5);
     txt(
       this,
       rx - 170,
       140,
-      'Dein Spielstand liegt nur auf diesem Gerät.\nEs werden keine Daten gesammelt oder\nan Dritte übertragen. Alle Figuren und\nOrte sind frei erfunden.',
+      'Dein Spielstand liegt nur auf diesem Gerät.\nEs werden keine Daten gesammelt oder\nan Dritte übertragen. Die Geschichte\nist frei erfunden.',
       14,
       '#d9defa',
       { lineSpacing: 4 }

@@ -6,10 +6,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Office Escape" />
+  <meta name="apple-mobile-web-app-title" content="Hamsterfabrik" />
   <meta name="theme-color" content="#12122a" />
   <meta name="format-detection" content="telephone=no" />
-  <meta name="description" content="Office Escape – ein humorvoller Endless-Runner im Büro. Spring über Hindernisse, sammle Münzen und entkomme deinem Boss!" />
+  <meta name="description" content="Flucht aus der Hamsterfabrik – ein humorvoller Endless-Runner. Spring über Hindernisse, sammle Münzen und entkomme dem bösen Hamster-Boss!" />
+  <link rel="preload" as="image" href="assets/splash-wide.jpg" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="assets/splash/1320x2868.jpg" />
@@ -36,7 +37,7 @@
   <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="assets/splash/1334x750.jpg" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="assets/splash/640x1136.jpg" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="assets/splash/1136x640.jpg" />
-  <title>Office Escape</title>
+  <title>Flucht aus der Hamsterfabrik</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     html, body {
@@ -63,35 +64,36 @@
     }
     canvas { touch-action: none; display: block; }
 
-    /* Startbild, bis das Spiel selbst läuft (verhindert einen leeren Bildschirm beim Laden) */
+    /* Startbild (das Titelbild), bis das Spiel selbst läuft – deckungsgleich mit dem Intro */
     #splash {
       position: fixed;
       inset: 0;
       z-index: 10;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 50% 35%, #2b2f6b, #12122a 72%);
+      overflow: hidden;
+      background: #c4001a;
       transition: opacity 0.4s ease;
     }
     #splash.gone { opacity: 0; pointer-events: none; }
-    #splash b {
-      font: 700 64px/1 "Arial Black", Impact, sans-serif;
-      letter-spacing: 2px;
-      color: #ffd23f;
-      transform: rotate(-3deg);
-      text-shadow: 0 5px 0 rgba(0,0,0,.35);
+    #splash img {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 100%;
+      width: auto;
+      max-width: none;
+      transform: translateX(-50%);
+      -webkit-user-drag: none;
     }
-    #splash b + b { color: #fff; margin-top: 4px; }
     #splash i {
-      margin-top: 26px;
+      position: absolute;
+      left: 50%;
+      bottom: 5%;
+      margin-left: -60px;
       width: 120px;
       height: 6px;
       border-radius: 3px;
-      background: rgba(255,255,255,.15);
+      background: rgba(0,0,0,.28);
       overflow: hidden;
-      position: relative;
     }
     #splash i::after {
       content: "";
@@ -143,7 +145,7 @@
       0%, 15% { transform: rotate(0deg); }
       55%, 100% { transform: rotate(-90deg); }
     }
-    #rotate h1 { font-size: 24px; margin: 0 0 8px; color: #ffd23f; letter-spacing: 1px; }
+    #rotate h1 { font-size: 21px; margin: 0 0 10px; color: #ffd23f; letter-spacing: 1px; line-height: 1.25; max-width: 320px; }
     #rotate p { font-size: 16px; margin: 0; opacity: 0.85; }
     @media (orientation: portrait) {
       #rotate { display: flex; }
@@ -169,10 +171,10 @@
 </head>
 <body>
   <div id="app"></div>
-  <div id="splash"><b>OFFICE</b><b>ESCAPE</b><i></i></div>
+  <div id="splash"><img src="assets/splash-wide.jpg" alt="" /><i></i></div>
   <div id="rotate">
     <div class="phone"></div>
-    <h1>OFFICE ESCAPE</h1>
+    <h1>FLUCHT AUS DER HAMSTERFABRIK</h1>
     <p>Bitte drehe dein iPhone ins Querformat.</p>
   </div>
   <div id="err"></div>
