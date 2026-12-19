@@ -10,6 +10,7 @@ import { ensureLightTextures } from '../systems/Lighting';
 import { go, hideSplash } from '../../ui/transition';
 import { setupCamera } from '../view';
 import { INTRO_ASSETS, loadIntroAssets } from './IntroScene';
+import { loadStickerAssets } from '../characters/StickerRig';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -19,6 +20,8 @@ export class BootScene extends Phaser.Scene {
   preload() {
     // Das Titelbild (Hintergrund, Figuren, Banner) wird für das Intro geladen
     loadIntroAssets(this);
+    // Die Spielfiguren (Kopf + Körper) kommen ebenfalls aus dem Titelbild
+    loadStickerAssets(this);
   }
 
   create() {

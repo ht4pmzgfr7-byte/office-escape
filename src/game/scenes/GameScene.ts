@@ -19,7 +19,8 @@ import { randomNpcLine } from '../../config/npcLines';
 import { makeButton } from '../../ui/Button';
 import { glassPanel } from '../../ui/UiArt';
 import { GROUND_Y, H, W, makeTex, marginL, marginR, pic, setupCamera, txt, FONT_BOLD } from '../view';
-import { rr } from '../art/draw';
+import { INK, rr } from '../art/draw';
+import { headIcon } from '../characters/createRig';
 
 interface GameSceneData {
   levelId: number;
@@ -250,27 +251,33 @@ export class GameScene extends Phaser.Scene {
     // Oben links: Münzen
     const mL = marginL();
     makeTex(this, 'hud_pill', 124, 40, c => {
-      c.fillStyle = 'rgba(8,10,32,0.5)';
+      c.fillStyle = INK;
       rr(c, 0, 0, 124, 40, 20);
       c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.2)';
+      const g = c.createLinearGradient(0, 0, 0, 40);
+      g.addColorStop(0, '#7a2218');
+      g.addColorStop(1, '#4a140e');
+      c.fillStyle = g;
+      rr(c, 2.5, 2.5, 119, 35, 17.5);
+      c.fill();
+      c.strokeStyle = 'rgba(255,200,80,0.55)';
       c.lineWidth = 1.5;
-      rr(c, 0.75, 0.75, 122.5, 38.5, 19.25);
+      rr(c, 4.5, 4.5, 115, 31, 15.5);
       c.stroke();
     });
     pic(this, mL, 16, 'hud_pill', 0, 0).setDepth(100);
     pic(this, mL + 22, 36, 'it_coin').setDepth(101);
-    this.coinText = txt(this, mL + 44, 36, '0', 22, '#ffe27a', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(101);
+    this.coinText = txt(this, mL + 44, 36, '0', 22, '#ffe27a', { fontFamily: FONT_BOLD, stroke: '#2a0f0c', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(101);
 
     // Oben Mitte: Score + Multiplikator
     this.scoreText = txt(this, W / 2, 20, '0', 34, '#ffffff', {
       fontFamily: FONT_BOLD,
-      stroke: '#1a1a2e',
+      stroke: '#2a0f0c',
       strokeThickness: 6
     })
       .setOrigin(0.5, 0)
       .setDepth(101);
-    this.multText = txt(this, W / 2, 62, '', 18, '#ffd23f', { stroke: '#1a1a2e', strokeThickness: 4 })
+    this.multText = txt(this, W / 2, 62, '', 18, '#ffd23f', { stroke: '#2a0f0c', strokeThickness: 4 })
       .setOrigin(0.5, 0)
       .setDepth(101);
 
@@ -278,12 +285,15 @@ export class GameScene extends Phaser.Scene {
     const barW = 360;
     const by = H - 18;
     makeTex(this, 'hud_bar', barW + 16, 18, c => {
-      c.fillStyle = 'rgba(8,10,32,0.55)';
+      c.fillStyle = INK;
       rr(c, 0, 0, barW + 16, 18, 9);
       c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.2)';
-      c.lineWidth = 1.5;
-      rr(c, 0.75, 0.75, barW + 14.5, 16.5, 8.25);
+      c.fillStyle = '#5a1a12';
+      rr(c, 2.5, 2.5, barW + 11, 13, 6.5);
+      c.fill();
+      c.strokeStyle = 'rgba(255,200,80,0.4)';
+      c.lineWidth = 1;
+      rr(c, 3.5, 3.5, barW + 9, 11, 5.5);
       c.stroke();
     });
     pic(this, W / 2, by, 'hud_bar').setDepth(100);
@@ -291,23 +301,33 @@ export class GameScene extends Phaser.Scene {
     const exit = pic(this, W / 2 + barW / 2 + 16, by - 4, 'p_door');
     exit.setScale(0.15);
     exit.setDepth(101);
-    this.barIcon = pic(this, W / 2 - barW / 2, by - 6, `${this.charDef.rig.id}_head`);
-    this.barIcon.setScale(0.26);
+    const ic = headIcon(this, this.charDef.rig, 24);
+    this.barIcon = pic(this, W / 2 - barW / 2, by - 6, ic.key);
+    this.barIcon.setScale(ic.scale);
     this.barIcon.setDepth(102);
 
     // Boost-Balken
-    this.boostBarBg = this.add.rectangle(W / 2, 92, 160, 8, 0x000000, 0.4).setDepth(100).setVisible(false);
+    this.boostBarBg = this.add.rectangle(W / 2, 92, 160, 9, 0x4a140e, 1).setStrokeStyle(2, 0x2a0f0c).setDepth(100).setVisible(false);
     this.boostBar = this.add.rectangle(W / 2 - 80, 92, 160, 8, 0xffb300, 1).setOrigin(0, 0.5).setDepth(101).setVisible(false);
 
     // Pause-Button
     makeTex(this, 'ui_pause', 44, 44, c => {
-      c.fillStyle = 'rgba(0,0,0,0.45)';
-      rr(c, 0, 0, 44, 44, 12);
+      c.fillStyle = 'rgba(30,5,0,0.45)';
+      rr(c, 1, 4, 42, 40, 12);
       c.fill();
-      c.fillStyle = '#ffffff';
-      rr(c, 14, 12, 5.5, 20, 2);
+      c.fillStyle = INK;
+      rr(c, 0, 0, 44, 42, 13);
       c.fill();
-      rr(c, 24.5, 12, 5.5, 20, 2);
+      const g = c.createLinearGradient(0, 2, 0, 40);
+      g.addColorStop(0, '#ffe14a');
+      g.addColorStop(1, '#ffb000');
+      c.fillStyle = g;
+      rr(c, 2.5, 2.5, 39, 37, 10.5);
+      c.fill();
+      c.fillStyle = INK;
+      rr(c, 14, 11, 6, 20, 2);
+      c.fill();
+      rr(c, 24, 11, 6, 20, 2);
       c.fill();
     });
     const pb = pic(this, W - marginR() - 22, 40, 'ui_pause');
@@ -319,7 +339,7 @@ export class GameScene extends Phaser.Scene {
     // Tipp im ersten Level
     if (this.levelId === 1) {
       const hint = txt(this, W / 2, H - 70, 'TIPPEN = SPRINGEN   ·   NACH UNTEN WISCHEN = RUTSCHEN', 16, '#ffffff', {
-        stroke: '#1a1a2e',
+        stroke: '#2a0f0c',
         strokeThickness: 4
       })
         .setOrigin(0.5)
@@ -331,12 +351,12 @@ export class GameScene extends Phaser.Scene {
   private showBanner() {
     const t1 = txt(this, W / 2, H * 0.32, `LEVEL ${this.def.id}`, 56, '#ffd23f', {
       fontFamily: FONT_BOLD,
-      stroke: '#1a1a2e',
+      stroke: '#2a0f0c',
       strokeThickness: 9
     })
       .setOrigin(0.5)
       .setDepth(110);
-    const t2 = txt(this, W / 2, H * 0.32 + 52, this.def.subtitle, 24, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
+    const t2 = txt(this, W / 2, H * 0.32 + 52, this.def.subtitle, 24, '#ffffff', { stroke: '#2a0f0c', strokeThickness: 5 })
       .setOrigin(0.5)
       .setDepth(110);
     [t1, t2].forEach((t, i) => {
@@ -366,8 +386,8 @@ export class GameScene extends Phaser.Scene {
     const cont = this.add.container(0, 0).setDepth(200);
     const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x050716, 0.62);
     dim.setInteractive(); // fängt Touches ab
-    const panel = glassPanel(this, W / 2, H / 2, 400, 360, 0x10143a, 0.62);
-    const title = txt(this, W / 2, H / 2 - 134, 'PAUSE', 48, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 8 }).setOrigin(0.5);
+    const panel = glassPanel(this, W / 2, H / 2, 400, 360, 0x2a0f0c, 0.62);
+    const title = txt(this, W / 2, H / 2 - 134, 'PAUSE', 48, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#2a0f0c', strokeThickness: 8 }).setOrigin(0.5);
     cont.add([dim, panel, title]);
     cont.add(makeButton(this, W / 2, H / 2 - 54, 'WEITERSPIELEN', () => this.togglePause(), { width: 320, color: 0x2fa84f }));
     cont.add(
@@ -626,22 +646,30 @@ export class GameScene extends Phaser.Scene {
   private showBubble(target: Phaser.GameObjects.Container) {
     this.bubble?.destroy();
     makeTex(this, 'ui_bubble', 230, 62, c => {
-      c.fillStyle = 'rgba(0,0,0,0.25)';
-      rr(c, 2, 4, 226, 46, 12);
+      c.lineJoin = 'round';
+      c.fillStyle = '#fffbe8';
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      rr(c, 2, 2, 222, 44, 12);
       c.fill();
-      c.fillStyle = '#ffffff';
-      rr(c, 0, 0, 226, 46, 12);
-      c.fill();
+      c.stroke();
       c.beginPath();
-      c.moveTo(100, 45);
-      c.lineTo(116, 45);
-      c.lineTo(108, 58);
+      c.moveTo(98, 45);
+      c.lineTo(118, 45);
+      c.lineTo(106, 59);
       c.closePath();
       c.fill();
+      c.beginPath();
+      c.moveTo(98, 46.5);
+      c.lineTo(106, 59);
+      c.lineTo(118, 46.5);
+      c.stroke();
+      c.fillStyle = '#fffbe8';
+      c.fillRect(100, 43, 16, 4.5);
     });
     const cont = this.add.container(target.x, target.y - 104).setDepth(55);
     const bg = pic(this, 0, 0, 'ui_bubble', 0.5, 1);
-    const t = txt(this, 0, -36, randomNpcLine(), 12, '#1a1a2e', { align: 'center', wordWrap: { width: 208 }, fontStyle: 'bold' });
+    const t = txt(this, 0, -36, randomNpcLine(), 12, '#2a0f0c', { align: 'center', wordWrap: { width: 208 }, fontStyle: 'bold' });
     t.setOrigin(0.5);
     cont.add([bg, t]);
     this.bubble = cont;

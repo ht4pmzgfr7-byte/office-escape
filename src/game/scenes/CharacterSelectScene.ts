@@ -3,7 +3,8 @@ import { SCENES } from './SceneKeys';
 import { CHARACTER_ORDER, CHARACTERS, CharacterId } from '../../config/characters';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
-import { Rig } from '../characters/Rig';
+import { RigLike } from '../characters/Rig';
+import { createRig } from '../characters/createRig';
 import { makeButton } from '../../ui/Button';
 import { backdrop, cardTexture } from '../../ui/UiArt';
 import { fadeIn, go } from '../../ui/transition';
@@ -17,7 +18,7 @@ interface Card {
   id: CharacterId;
   bg: Phaser.GameObjects.Image;
   cont: Phaser.GameObjects.Container;
-  rig: Rig;
+  rig: RigLike;
 }
 
 const CW = 232;
@@ -43,9 +44,9 @@ export class CharacterSelectScene extends Phaser.Scene {
     fadeIn(this);
     this.audio = new AudioSystem(this);
     this.selected = SaveSystem.getSelectedCharacter();
-    backdrop(this, 0x2b2f6b, 0x12122a);
+    backdrop(this, 'red');
 
-    txt(this, W / 2, 34, 'CHARAKTER WÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 7 }).setOrigin(0.5);
+    txt(this, W / 2, 34, 'CHARAKTER WÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#2a0f0c', strokeThickness: 7 }).setOrigin(0.5);
 
     CHARACTER_ORDER.forEach((id, i) => {
       this.cards.push(this.buildCard(id, W / 2 + (i - 1) * 262, 216));
@@ -67,25 +68,25 @@ export class CharacterSelectScene extends Phaser.Scene {
   private buildCard(id: CharacterId, x: number, y: number): Card {
     const def = CHARACTERS[id];
     const cont = this.add.container(x, y);
-    const bg = pic(this, 0, 0, cardTexture(this, CW, CH, 0x262b5c, 0x4a4f8a));
+    const bg = pic(this, 0, 0, cardTexture(this, CW, CH, 0x4a1a14, 0x8a3a2a));
     bg.setInteractive({ useHandCursor: true });
     cont.add(bg);
 
-    const floor = this.add.ellipse(0, 44, 120, 16, 0x000000, 0.35);
+    const floor = this.add.ellipse(0, 50, 130, 16, 0x1a0505, 0.45);
     cont.add(floor);
-    const rig = new Rig(this, { ...def.rig, scale: def.rig.scale * 1.3 }, 0, 44);
+    const rig = createRig(this, { ...def.rig, scale: def.rig.scale * 1.5 }, 0, 50);
     cont.add(rig.root);
 
-    cont.add(txt(this, 0, -CH / 2 + 24, def.name, 22, '#ffffff').setOrigin(0.5));
+    cont.add(txt(this, 0, -CH / 2 + 24, def.name, 24, '#ffffff', { fontFamily: FONT_BOLD, stroke: '#2a0f0c', strokeThickness: 5 }).setOrigin(0.5));
     cont.add(
-      txt(this, 0, 62, def.tagline, 13, '#b8bcd8', { align: 'center', wordWrap: { width: CW - 24 } }).setOrigin(0.5, 0)
+      txt(this, 0, 62, def.tagline, 13, '#ffe6c0', { align: 'center', wordWrap: { width: CW - 24 } }).setOrigin(0.5, 0)
     );
 
     // Werte-Balken
     const stat = (label: string, v: number, yy: number) => {
-      cont.add(txt(this, -CW / 2 + 22, yy, label, 12, '#d0d6ff').setOrigin(0, 0.5));
-      cont.add(this.add.rectangle(-10, yy, 110, 8, 0x000000, 0.4).setOrigin(0, 0.5));
-      cont.add(this.add.rectangle(-10, yy, 110 * Phaser.Math.Clamp(v, 0.1, 1), 8, def.primaryColor, 1).setOrigin(0, 0.5));
+      cont.add(txt(this, -CW / 2 + 22, yy, label, 12, '#ffd6a0').setOrigin(0, 0.5));
+      cont.add(this.add.rectangle(-10, yy, 110, 9, 0x1a0505, 0.85).setStrokeStyle(1.5, 0x2a0f0c).setOrigin(0, 0.5));
+      cont.add(this.add.rectangle(-10, yy, 110 * Phaser.Math.Clamp(v, 0.1, 1), 9, def.primaryColor, 1).setOrigin(0, 0.5));
     };
     stat('TEMPO', (def.stats.speedMultiplier - 0.85) / 0.3, 108);
     stat('SPRUNG', (def.stats.jumpMultiplier - 0.92) / 0.2, 130);
@@ -103,7 +104,7 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.cards.forEach(card => {
       const sel = card.id === this.selected;
       const def = CHARACTERS[card.id];
-      card.bg.setTexture(cardTexture(this, CW, CH, sel ? 0x34397a : 0x262b5c, sel ? 0xffd23f : def.secondaryColor, sel));
+      card.bg.setTexture(cardTexture(this, CW, CH, sel ? 0x7a2a1c : 0x4a1a14, sel ? 0xffd23f : def.primaryColor, sel));
       this.tweens.add({ targets: card.cont, scale: sel ? 1.06 : 0.97, duration: 160, ease: 'Back.easeOut' });
     });
   }

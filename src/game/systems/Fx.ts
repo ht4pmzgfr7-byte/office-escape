@@ -174,7 +174,7 @@ export class Fx {
 
   popup(x: number, y: number, text: string, color = '#ffffff', size = 22) {
     const t = txt(this.scene, x, y, text, size, color, {
-      stroke: '#00000088',
+      stroke: '#2a0f0c',
       strokeThickness: 4
     });
     t.setOrigin(0.5);

@@ -12,11 +12,13 @@ auf dem iPhone-Homescreen ohne App Store). Im Hochformat zeigt das Spiel
 einen Dreh-Hinweis und hält an.
 
 > **Hinweis zu den Charakteren:** Das Titelbild (`public/assets/intro/`,
-> App-Icon, Startbilder) zeigt die drei Hauptfiguren. Die Spielfiguren
-> ("Der Flitzer", "Der Chef", "Der Gemütliche") sind dem Titelbild
-> nachempfunden und werden vollständig prozedural per Canvas gezeichnet
-> (siehe Abschnitt "Charaktere und Grafik"). Für eine Veröffentlichung im
-> App Store sollten Bild- und Figurenrechte vorher geklärt werden.
+> App-Icon, Startbilder) zeigt die drei Hauptfiguren. Die drei Spielfiguren
+> ("Der Flitzer", "Der Chef", "Der Gemütliche") sind direkt aus diesem Bild
+> ausgeschnitten (`public/assets/chars/`, Kopf und Körper getrennt) und werden
+> im Spiel nur bewegt (siehe Abschnitt "Charaktere und Grafik"). Der Hamster
+> in der Mitte ähnelt einer sehr bekannten Zeichentrickfigur – für eine
+> Veröffentlichung im App Store müssen Bild- und Figurenrechte vorher geklärt
+> bzw. die Figur durch eine eigene ersetzt werden.
 
 ## Ablauf beim Start
 
@@ -126,7 +128,8 @@ src/
     scenes/         # Boot, Menu, CharacterSelect, LevelSelect, Settings,
                     # Game, GameOver, Victory
     entities/       # Player.ts (Zustände: run/jump/slide/hit/victory), Boss.ts
-    characters/     # Rig.ts (Figuren aus einzeln animierten Körperteilen)
+    characters/     # StickerRig.ts (Spielfiguren aus dem Titelbild), Rig.ts (gezeichnete Figuren:
+                    # Boss, Mitarbeiter, Ersatz), createRig.ts (wählt die passende Variante)
     art/            # draw.ts (Zeichen-Helfer), obstacleArt.ts, propArt.ts
     obstacles/      # ObstacleManager.ts (Pooling), Collectibles.ts (Münzen, Espresso)
     systems/        # SwipeInput, LevelRunner, Background, Lighting, Fx, SaveSystem, AudioSystem,
@@ -195,10 +198,24 @@ Laufzeit und ist der einzige Code-Pfad für alle Level.
 
 ## 10. Charaktere und Grafik
 
-Alle Figuren (Spieler, Mitarbeiter, Chef-Boss) sind **Rigs**: Kopf, Torso,
-Arme und Beine werden prozedural gezeichnet (`characters/Rig.ts`,
-Zeichen-Helfer in `art/draw.ts`) und jeden Frame per Code animiert
-(Laufzyklus, Sprung, Rutschen, Squash & Stretch).
+**Comic-Stil:** Das ganze Spiel folgt dem Look des Titelbilds – dicke dunkle
+Umrisse (`INK`), kräftige warme Farben, Warnstreifen, Zahnräder und
+Sonnenstrahlen. Technisch: `art/draw.ts` zeichnet bei `block`, `capsule` und
+`sphere` automatisch einen Umriss; `view.ts` zieht in `makeTex` zusätzlich
+einen Außenumriss samt Farbkorrektur um alle Sprites (Regeln in
+`OUTLINE_RULES`). Farbwelten der Level stehen in `THEMES` (`art/propArt.ts`),
+Menü-Hintergründe in `ui/UiArt.ts` (`backdrop`).
+
+**Spielfiguren (Flitzer, Chef, Gemütlicher):** Kopf und Körper sind aus dem
+Titelbild ausgeschnitten (`public/assets/chars/<id>_head.png` und `_body.png`,
+Koordinaten in `src/config/stickers.ts`). `StickerRig` bewegt nur diese
+Bildpunkte: Körper kippt im Takt, der Kopf wiegt gegenläufig mit,
+Squash & Stretch, Rutschen und Treffer-Pose. Fehlen die Bilder (z. B. offline
+beim ersten Start), zeichnet das Rig automatisch Ersatzfiguren.
+
+**Mitarbeiter, Boss, Hamster-Kollegen** sind **Rigs**: Kopf, Torso, Arme und
+Beine werden prozedural gezeichnet (`characters/Rig.ts`) und jeden Frame per
+Code animiert (Laufzyklus, Sprung, Rutschen, Squash & Stretch).
 
 - **Frisuren und Kleidung:** `hairStyle` (`short`, `parted`, `bald`, `fade`,
   `curly`), `beard` (Bartfarbe) und `hoodie` (Kapuzenpulli) im `rig` einer Figur.
@@ -210,7 +227,9 @@ Zeichen-Helfer in `art/draw.ts`) und jeden Frame per Code animiert
   `store/icon-1024.png`), die iOS-Startbilder liegen in
   `public/assets/splash/`.
 - **Neuer Charakter:** `CharacterId` und den Eintrag in `CHARACTERS` in
-  `src/config/characters.ts` ergänzen (Farben, Frisur, Stats, `rig`).
+  `src/config/characters.ts` ergänzen (Farben, Frisur, Stats, `rig`). Für eine
+  Bild-Figur zusätzlich `sticker` im `rig` setzen, Kopf-/Körperbild nach
+  `public/assets/chars/` legen und in `src/config/stickers.ts` eintragen.
   Menüs und Spiel greifen ihn automatisch auf.
 - **Eigene Sprite-Sheets statt Rigs:** `Rig.ts` und seine Aufrufer in
   `Player.ts`, `Boss.ts`, `ObstacleManager.ts` und den Menüszenen durch
@@ -256,4 +275,5 @@ per WebAudio. Für finale Sounds:
   bewusst großzügig für faires Gameplay.
 - NPC-Sprüche sind kosmetisch und unterbrechen den Spielfluss nicht.
 - Sound und Musik sind synthetisch (WebAudio), keine externen Audiodateien.
-- Grafiken sind prozedural gezeichnet, keine externen Bilddateien.
+- Kulisse, Hindernisse, Mitarbeiter und Oberfläche sind prozedural gezeichnet; nur
+  Titelbild, Intro und die drei Spielfiguren sind Bilddateien aus dem Titelbild.

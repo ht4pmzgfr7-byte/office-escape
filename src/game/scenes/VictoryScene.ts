@@ -4,7 +4,8 @@ import { CHARACTERS } from '../../config/characters';
 import { LEVELS } from '../../config/levels';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
-import { Rig } from '../characters/Rig';
+import { RigLike } from '../characters/Rig';
+import { createRig } from '../characters/createRig';
 import { Fx } from '../systems/Fx';
 import { makeButton } from '../../ui/Button';
 import { backdrop, glassPanel } from '../../ui/UiArt';
@@ -22,7 +23,7 @@ interface VictoryData {
 
 export class VictoryScene extends Phaser.Scene {
   private v: VictoryData = { levelId: 1, timeMs: 0 };
-  private hero!: Rig;
+  private hero!: RigLike;
   private fx!: Fx;
 
   constructor() {
@@ -37,7 +38,7 @@ export class VictoryScene extends Phaser.Scene {
     setupCamera(this);
     fadeIn(this);
     const audio = new AudioSystem(this);
-    backdrop(this, 0x1f7a4a, 0x0d2f23);
+    backdrop(this, 'gold');
     pic(this, W / 2, H / 2, 'vig_dark').setDepth(60);
     this.fx = new Fx(this, 40);
 
@@ -45,18 +46,18 @@ export class VictoryScene extends Phaser.Scene {
     const x = Math.min(W * 0.62, W - marginR(24) - PW / 2);
     const heroX = Math.max(120, (x - PW / 2) / 2 + 10);
     const def = CHARACTERS[SaveSystem.getSelectedCharacter()];
-    this.hero = new Rig(this, { ...def.rig, scale: def.rig.scale * 2.5 }, heroX, H - 40);
+    this.hero = createRig(this, { ...def.rig, scale: def.rig.scale * 2.5 }, heroX, H - 40);
     this.hero.root.setDepth(10);
 
-    glassPanel(this, x, H / 2, PW, H - 26, 0x05281a, 0.55).setDepth(15);
+    glassPanel(this, x, H / 2, PW, H - 26, 0x2a1405, 0.55).setDepth(15);
     const v = this.v;
 
-    const title = txt(this, x, 56, 'GESCHAFFT!', 60, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#0a2a1c', strokeThickness: 11 })
+    const title = txt(this, x, 56, 'GESCHAFFT!', 60, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#2a0f0c', strokeThickness: 11 })
       .setOrigin(0.5)
       .setDepth(20);
     title.setScale(0.2);
     this.tweens.add({ targets: title, scale: 1, duration: 420, ease: 'Back.easeOut' });
-    txt(this, x, 108, `Level ${v.levelId} · Feierabend!`, 20, '#d8ffe8', { stroke: '#0a2a1c', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
+    txt(this, x, 108, `Level ${v.levelId} · Feierabend!`, 20, '#fff1d0', { stroke: '#2a0f0c', strokeThickness: 4 }).setOrigin(0.5).setDepth(20);
 
     // Sterne
     const stars = v.stars ?? 1;
@@ -85,11 +86,11 @@ export class VictoryScene extends Phaser.Scene {
     ];
     rows.forEach(([label, val], i) => {
       const yy = 244 + i * 32;
-      txt(this, x - 150, yy, label, 16, '#9fe3bd').setOrigin(0, 0.5).setDepth(20);
-      txt(this, x + 150, yy, val, 24, '#ffffff', { stroke: '#0a2a1c', strokeThickness: 4 }).setOrigin(1, 0.5).setDepth(20);
+      txt(this, x - 150, yy, label, 16, '#ffd6a0').setOrigin(0, 0.5).setDepth(20);
+      txt(this, x + 150, yy, val, 24, '#ffffff', { stroke: '#2a0f0c', strokeThickness: 4 }).setOrigin(1, 0.5).setDepth(20);
     });
     if (v.isBest) {
-      const nb = txt(this, x, 352, 'NEUER REKORD!', 20, '#ffd23f', { stroke: '#0a2a1c', strokeThickness: 5 }).setOrigin(0.5).setDepth(20);
+      const nb = txt(this, x, 352, 'NEUER REKORD!', 20, '#ffd23f', { stroke: '#2a0f0c', strokeThickness: 5 }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: nb, scale: 1.12, duration: 500, yoyo: true, repeat: -1 });
     }
 
@@ -100,7 +101,7 @@ export class VictoryScene extends Phaser.Scene {
         go(this, SCENES.GAME, { levelId: v.levelId + 1 });
       }, { width: 236, height: 58, color: 0xff9f1c, fontSize: 20 }).setDepth(20);
     } else {
-      txt(this, x - 125, 412, 'Du hast das Büro\nendgültig verlassen!', 16, '#d8ffe8', { align: 'center' }).setOrigin(0.5).setDepth(20);
+      txt(this, x - 125, 412, 'Du hast das Büro\nendgültig verlassen!', 16, '#fff1d0', { align: 'center' }).setOrigin(0.5).setDepth(20);
     }
     makeButton(this, x + 70, 412, 'LEVELS', () => go(this, SCENES.LEVEL_SELECT), {
       width: 140,

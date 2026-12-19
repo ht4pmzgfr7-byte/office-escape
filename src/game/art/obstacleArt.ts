@@ -60,12 +60,12 @@ function drawChair(c: Ctx, w: number, h: number) {
   c.stroke();
   for (const x of [6, 20, 34]) sphere(c, x, h - 3, 3, 3, 0x20222a);
   capsule(c, 18, h - 24, 4, 17, 0x6c7384, 2);
-  block(c, 5, h - 30, 30, 9, 0x3f4d6b, 4.5);
+  block(c, 5, h - 30, 30, 9, 0xc4001a, 4.5);
   // Rückenlehne
   c.save();
   c.translate(9, h - 26);
   c.rotate(-0.1);
-  capsule(c, -5, -h + 30, 10, 34, 0x4b5b7a, 5);
+  capsule(c, -5, -h + 30, 10, 34, 0xe8281e, 5);
   c.fillStyle = 'rgba(255,255,255,0.12)';
   c.fillRect(-2, -h + 36, 2, 20);
   c.restore();

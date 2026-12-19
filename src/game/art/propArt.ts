@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { makeTex } from '../view';
-import { block, capsule, hex, rr, shade, sphere } from './draw';
+import { INK, block, capsule, hex, rr, shade, sphere, strokeInk } from './draw';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -16,13 +16,15 @@ export interface Theme {
   skyBot: number;
 }
 
+// Farbwelten im Stil des Titelbilds: kräftig, warm, mit dunklen Umrissen.
+// Wand = Spielhintergrund (leicht zurückgenommen), Möbel und Figuren leuchten davor.
 export const THEMES: Record<string, Theme> = {
-  office_basic: { wallTop: 0xe9eef4, wallBot: 0xcdd8e4, trim: 0x8da0b8, ceil: 0xf4f6f9, floorA: 0x58769a, floorB: 0x3f5877, accent: 0x2f6fed, skyTop: 0x7fc3f5, skyBot: 0xd8eefc },
-  office_furniture: { wallTop: 0xefe9de, wallBot: 0xd9d0bf, trim: 0xa39580, ceil: 0xf7f3ea, floorA: 0x6c8272, floorB: 0x4a5e50, accent: 0x2fa84f, skyTop: 0x8ccdf0, skyBot: 0xe2f3fa },
-  breakroom: { wallTop: 0xf8e6bd, wallBot: 0xeac98f, trim: 0xb48a4c, ceil: 0xfdf3da, floorA: 0xd9c9a5, floorB: 0xbca780, accent: 0xff8a1f, skyTop: 0xffc27a, skyBot: 0xfff0cf },
-  meeting_room: { wallTop: 0xe4def2, wallBot: 0xc9c0df, trim: 0x8b7db3, ceil: 0xf2eef9, floorA: 0x645a8f, floorB: 0x483f6d, accent: 0x9b7de0, skyTop: 0xa99bdc, skyBot: 0xe9e2f8 },
-  openspace: { wallTop: 0xe3f2f8, wallBot: 0xc3dde8, trim: 0x7aa6b8, ceil: 0xf2f9fc, floorA: 0x4f7782, floorB: 0x365962, accent: 0x1fc3b0, skyTop: 0x5bb4e8, skyBot: 0xcdeafa },
-  chaos: { wallTop: 0xf0d3c8, wallBot: 0xd3988a, trim: 0x93564b, ceil: 0xf8e6df, floorA: 0x7a4545, floorB: 0x572f2f, accent: 0xe74c3c, skyTop: 0xff8a5c, skyBot: 0xffd9a8 }
+  office_basic: { wallTop: 0xffeaa8, wallBot: 0xffc44a, trim: 0xc4001a, ceil: 0x5a2420, floorA: 0x93604c, floorB: 0x5f3a2e, accent: 0xe8281e, skyTop: 0xff8f3a, skyBot: 0xffe27a },
+  office_furniture: { wallTop: 0xffdcb0, wallBot: 0xffa05a, trim: 0x1f8c8c, ceil: 0x3a2a2a, floorA: 0x84523f, floorB: 0x522f25, accent: 0x1fb5b0, skyTop: 0x5fc6ff, skyBot: 0xfff0c0 },
+  breakroom: { wallTop: 0xffd2c8, wallBot: 0xff8a7a, trim: 0xe07a00, ceil: 0x6a3a1c, floorA: 0xe8cf9a, floorB: 0xc4a066, accent: 0xff8a1f, skyTop: 0xffb060, skyBot: 0xfff0c0 },
+  meeting_room: { wallTop: 0xdcd4ff, wallBot: 0x9a88f0, trim: 0x5b2fb0, ceil: 0x2a1f50, floorA: 0x3d3978, floorB: 0x25224f, accent: 0xb48cff, skyTop: 0xb08cff, skyBot: 0xffd0f0 },
+  openspace: { wallTop: 0xc8fff2, wallBot: 0x4fdcc4, trim: 0x1565c0, ceil: 0x163a5a, floorA: 0x42688f, floorB: 0x29445f, accent: 0x1fc3b0, skyTop: 0x4ab4ff, skyBot: 0xd0f0ff },
+  chaos: { wallTop: 0xffb08a, wallBot: 0xe84b2a, trim: 0x7a0f1a, ceil: 0x3a0a10, floorA: 0x62283a, floorB: 0x3b1624, accent: 0xffd400, skyTop: 0xff6a3a, skyBot: 0xffd070 }
 };
 
 export const FLOOR_Y = 346;
@@ -37,27 +39,112 @@ function seeded(seed: number) {
   };
 }
 
+const FONT_C = "'Lilita One', 'Arial Black', Impact, sans-serif";
+
+// ---------------------------------------------------------------- Comic-Bausteine
+
+/** Gefülltes Rechteck mit dunklem Umriss */
+function inkRect(c: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient, lw = 2.5) {
+  rr(c, x, y, w, h, r);
+  c.fillStyle = fill;
+  c.fill();
+  strokeInk(c, lw);
+}
+
+/** Gelb-schwarzer Warnstreifen */
+function hazard(c: Ctx, x: number, y: number, w: number, h: number, stripe = 13) {
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.fillStyle = '#ffc800';
+  c.fillRect(x, y, w, h);
+  c.fillStyle = INK;
+  for (let sx = x - h; sx < x + w + h; sx += stripe * 2) {
+    c.beginPath();
+    c.moveTo(sx, y + h);
+    c.lineTo(sx + stripe, y + h);
+    c.lineTo(sx + stripe + h, y);
+    c.lineTo(sx + h, y);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  c.strokeStyle = INK;
+  c.lineWidth = 2.2;
+  c.strokeRect(x, y, w, h);
+}
+
+/** Zahnrad (Mittelpunkt, Radius, Zähne) */
+function gear(c: Ctx, cx: number, cy: number, r: number, teeth: number, fill: string, rot = 0, lw = 2.5) {
+  c.beginPath();
+  const n = teeth * 2;
+  for (let i = 0; i < n; i++) {
+    const a0 = rot + (i / n) * Math.PI * 2;
+    const a1 = rot + ((i + 0.5) / n) * Math.PI * 2;
+    const rr0 = i % 2 === 0 ? r : r * 0.8;
+    c.lineTo(cx + Math.cos(a0) * rr0, cy + Math.sin(a0) * rr0);
+    c.lineTo(cx + Math.cos(a1) * rr0, cy + Math.sin(a1) * rr0);
+  }
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  strokeInk(c, lw);
+  c.beginPath();
+  c.arc(cx, cy, r * 0.3, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(42,15,12,0.55)';
+  c.fill();
+  strokeInk(c, lw * 0.8);
+}
+
+/** Comic-Wolke mit gemeinsamem Umriss */
+function cloud(c: Ctx, cx: number, cy: number, s: number) {
+  const bubbles: [number, number, number][] = [[-22, 4, 13], [-6, -4, 17], [14, 0, 15], [28, 6, 10], [0, 8, 14]];
+  c.fillStyle = INK;
+  for (const [dx, dy, r] of bubbles) {
+    c.beginPath();
+    c.arc(cx + dx * s, cy + dy * s, r * s + 2.4, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = '#ffffff';
+  for (const [dx, dy, r] of bubbles) {
+    c.beginPath();
+    c.arc(cx + dx * s, cy + dy * s, r * s, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(255,170,90,0.35)';
+  c.beginPath();
+  c.ellipse(cx, cy + 14 * s, 30 * s, 5 * s, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
 // ---------------------------------------------------------------- Wand / Boden (themenabhängig)
 
-function wallBase(c: Ctx, w: number, h: number, t: Theme) {
-  const g = c.createLinearGradient(0, 0, 0, h);
+function wallBase(c: Ctx, w: number, h: number, t: Theme, gearAt?: [number, number, number]) {
+  const g = c.createLinearGradient(0, 0, 0, 262);
   g.addColorStop(0, hex(t.wallTop));
   g.addColorStop(1, hex(t.wallBot));
   c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
+  c.fillRect(0, 0, w, 262);
+  // dezente senkrechte Wandplatten
+  c.fillStyle = 'rgba(120,40,0,0.06)';
+  for (let x = 130; x < w; x += 130) c.fillRect(x, 33, 3, 229);
+  c.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let x = 133; x < w; x += 130) c.fillRect(x, 33, 2, 229);
+  if (gearAt) gear(c, gearAt[0], gearAt[1], gearAt[2], 10, hex(shade(t.wallBot, -0.12)), 0.2, 2.5);
+
   // Decke
   c.fillStyle = hex(t.ceil);
-  c.fillRect(0, 0, w, 30);
-  c.fillStyle = hex(shade(t.trim, -0.1));
-  c.fillRect(0, 30, w, 3);
+  c.fillRect(0, 0, w, 31);
+  c.fillStyle = 'rgba(255,255,255,0.12)';
+  c.fillRect(0, 0, w, 4);
+  c.fillStyle = INK;
+  c.fillRect(0, 29, w, 4);
   // Deckenlampen mit Lichtkegel
   for (const lx of [90, 350]) {
-    c.fillStyle = 'rgba(255,255,255,0.95)';
-    rr(c, lx, 10, 90, 8, 4);
-    c.fill();
     const lg = c.createLinearGradient(0, 33, 0, 230);
-    lg.addColorStop(0, 'rgba(255,255,230,0.22)');
-    lg.addColorStop(1, 'rgba(255,255,230,0)');
+    lg.addColorStop(0, 'rgba(255,255,220,0.26)');
+    lg.addColorStop(1, 'rgba(255,255,220,0)');
     c.fillStyle = lg;
     c.beginPath();
     c.moveTo(lx + 10, 33);
@@ -66,17 +153,22 @@ function wallBase(c: Ctx, w: number, h: number, t: Theme) {
     c.lineTo(lx - 60, 230);
     c.closePath();
     c.fill();
+    inkRect(c, lx, 8, 90, 10, 5, '#fff6c8', 2);
   }
-  // Wandvertäfelung unten
-  c.fillStyle = hex(shade(t.wallBot, -0.1));
+  // Wandvertäfelung unten (kräftige Farbe) mit Kante
+  const wg = c.createLinearGradient(0, 262, 0, h);
+  wg.addColorStop(0, hex(shade(t.trim, 0.12)));
+  wg.addColorStop(1, hex(shade(t.trim, -0.25)));
+  c.fillStyle = wg;
   c.fillRect(0, 262, w, h - 262);
-  c.fillStyle = hex(shade(t.trim, 0.15));
-  c.fillRect(0, 260, w, 4);
-  c.fillStyle = 'rgba(0,0,0,0.07)';
-  for (let x = 24; x < w; x += 65) c.fillRect(x, 268, 2, h - 268);
-  // Fußleiste
-  c.fillStyle = hex(shade(t.trim, -0.25));
-  c.fillRect(0, h - 10, w, 10);
+  c.fillStyle = INK;
+  c.fillRect(0, 259, w, 4);
+  c.fillStyle = 'rgba(255,255,255,0.28)';
+  c.fillRect(0, 263, w, 3);
+  c.fillStyle = 'rgba(0,0,0,0.18)';
+  for (let x = 24; x < w; x += 65) c.fillRect(x, 270, 3, h - 270 - 18);
+  // Warnstreifen als Fußleiste
+  hazard(c, -4, h - 16, w + 8, 16, 11);
 }
 
 function drawWindow(c: Ctx, t: Theme, seed: number) {
@@ -85,77 +177,112 @@ function drawWindow(c: Ctx, t: Theme, seed: number) {
   const w = 330;
   const h = 176;
   // Rahmen
-  block(c, x - 8, y - 8, w + 16, h + 16, shade(t.trim, 0.25), 4);
-  // Himmel
+  inkRect(c, x - 9, y - 9, w + 18, h + 18, 6, hex(shade(t.trim, 0.1)), 3.5);
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  // Himmel mit Sonnenstrahlen
   const sg = c.createLinearGradient(0, y, 0, y + h);
   sg.addColorStop(0, hex(t.skyTop));
   sg.addColorStop(1, hex(t.skyBot));
   c.fillStyle = sg;
   c.fillRect(x, y, w, h);
-  // Sonne
-  const sun = c.createRadialGradient(x + 250, y + 50, 2, x + 250, y + 50, 60);
-  sun.addColorStop(0, 'rgba(255,255,230,0.95)');
-  sun.addColorStop(1, 'rgba(255,255,230,0)');
-  c.fillStyle = sun;
-  c.fillRect(x, y, w, h);
-  // Wolken
-  c.fillStyle = 'rgba(255,255,255,0.7)';
-  for (const [cx, cy, r] of [[x + 70, y + 40, 14], [x + 90, y + 36, 18], [x + 112, y + 42, 13], [x + 200, y + 28, 10], [x + 214, y + 26, 13]]) {
+  const sx = x + 246;
+  const sy = y + 62;
+  c.fillStyle = 'rgba(255,255,220,0.22)';
+  for (let i = 0; i < 14; i++) {
+    const a0 = (i / 14) * Math.PI * 2;
+    const a1 = a0 + Math.PI / 14;
     c.beginPath();
-    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.moveTo(sx, sy);
+    c.lineTo(sx + Math.cos(a0) * 400, sy + Math.sin(a0) * 400);
+    c.lineTo(sx + Math.cos(a1) * 400, sy + Math.sin(a1) * 400);
+    c.closePath();
     c.fill();
   }
-  // Skyline
+  // Sonne
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(sx, sy, 30, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#ffe14a';
+  c.beginPath();
+  c.arc(sx, sy, 27, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#fff6a8';
+  c.beginPath();
+  c.arc(sx - 6, sy - 7, 13, 0, Math.PI * 2);
+  c.fill();
+  // Wolken
+  cloud(c, x + 80, y + 46, 1);
+  cloud(c, x + 190, y + 26, 0.7);
+  // Skyline (zwei Ebenen, dunkle Silhouetten mit Umriss)
   const rnd = seeded(seed);
-  const far = shade(t.skyTop, -0.12);
-  const near = shade(t.skyTop, -0.32);
-  for (const [col, hmin, hmax] of [[far, 50, 100], [near, 30, 85]] as [number, number, number][]) {
-    let bx = x;
+  const far = shade(t.skyTop, -0.42);
+  const near = shade(t.skyTop, -0.62);
+  for (const [col, hmin, hmax] of [[far, 46, 96], [near, 28, 80]] as [number, number, number][]) {
+    let bx = x - 6;
     while (bx < x + w) {
       const bw = 24 + rnd() * 34;
       const bh = hmin + rnd() * (hmax - hmin);
+      const top = y + h - bh;
       c.fillStyle = hex(col);
-      c.fillRect(bx, y + h - bh, Math.min(bw, x + w - bx), bh);
+      c.fillRect(bx, top, bw, bh + 4);
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.strokeRect(bx, top, bw, bh + 4);
       if (col === near) {
-        c.fillStyle = 'rgba(255,230,140,0.75)';
+        c.fillStyle = '#ffd84a';
         for (let i = 0; i < 4; i++) {
-          if (rnd() > 0.5) c.fillRect(bx + 4 + (i % 2) * 11, y + h - bh + 7 + Math.floor(i / 2) * 12, 5, 6);
+          if (rnd() > 0.45) c.fillRect(bx + 5 + (i % 2) * 11, top + 7 + Math.floor(i / 2) * 12, 5, 6);
         }
       }
       bx += bw + 2;
     }
   }
-  // Fensterkreuz
-  c.fillStyle = hex(shade(t.trim, 0.3));
-  c.fillRect(x + w / 2 - 3, y, 6, h);
-  c.fillRect(x, y + h * 0.55, w, 5);
-  // Spiegelung
-  c.fillStyle = 'rgba(255,255,255,0.12)';
+  // Glasglanz
+  c.fillStyle = 'rgba(255,255,255,0.16)';
   c.beginPath();
   c.moveTo(x + 30, y);
-  c.lineTo(x + 90, y);
-  c.lineTo(x + 30 + 60 - 70, y + h);
-  c.lineTo(x - 40 + 30, y + h);
+  c.lineTo(x + 100, y);
+  c.lineTo(x + 40, y + h);
+  c.lineTo(x - 30, y + h);
   c.closePath();
   c.fill();
+  c.restore();
+  // Fensterkreuz
+  c.fillStyle = hex(shade(t.trim, 0.1));
+  c.fillRect(x + w / 2 - 4, y, 8, h);
+  c.fillRect(x, y + h * 0.55, w, 7);
+  c.strokeStyle = INK;
+  c.lineWidth = 2.2;
+  c.strokeRect(x + w / 2 - 4, y, 8, h);
+  c.strokeRect(x, y + h * 0.55, w, 7);
+  c.strokeStyle = INK;
+  c.lineWidth = 3;
+  c.strokeRect(x, y, w, h);
   // Fensterbank
-  block(c, x - 14, y + h + 8, w + 28, 9, shade(t.trim, 0.3), 3);
+  inkRect(c, x - 16, y + h + 8, w + 32, 11, 4, hex(shade(t.trim, 0.25)), 2.5);
 }
 
 function drawHamsterPoster(c: Ctx, x: number, y: number) {
-  block(c, x, y, 78, 104, 0x3b3f55, 3);
-  c.fillStyle = '#fff6dc';
-  c.fillRect(x + 4, y + 4, 70, 96);
-  c.fillStyle = '#c0392b';
-  c.font = 'bold 7px Arial';
+  inkRect(c, x, y, 78, 104, 4, '#c4001a', 3);
+  c.fillStyle = '#fff2c0';
+  c.fillRect(x + 5, y + 5, 68, 94);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.5;
+  c.strokeRect(x + 5, y + 5, 68, 94);
+  c.fillStyle = '#c4001a';
+  c.font = `7.5px ${FONT_C}`;
   c.textAlign = 'center';
-  c.fillText('MITARBEITER', x + 39, y + 15);
-  c.fillText('DES MONATS', x + 39, y + 24);
+  c.fillText('MITARBEITER', x + 39, y + 16);
+  c.fillText('DES MONATS', x + 39, y + 25);
   // Hamster-Gesicht
-  sphere(c, x + 39, y + 56, 20, 18, 0xd9a55f);
-  sphere(c, x + 24, y + 40, 6, 6, 0xd9a55f);
-  sphere(c, x + 54, y + 40, 6, 6, 0xd9a55f);
-  sphere(c, x + 39, y + 64, 11, 8, 0xf7e3c4);
+  sphere(c, x + 39, y + 56, 20, 18, 0xe0a04a);
+  sphere(c, x + 24, y + 40, 6, 6, 0xe0a04a);
+  sphere(c, x + 54, y + 40, 6, 6, 0xe0a04a);
+  sphere(c, x + 39, y + 64, 11, 8, 0xfbe6c0);
   sphere(c, x + 32, y + 52, 2.6, 2.6, 0x1a141c);
   sphere(c, x + 46, y + 52, 2.6, 2.6, 0x1a141c);
   sphere(c, x + 39, y + 60, 2.4, 1.9, 0xf08a98);
@@ -169,7 +296,7 @@ function drawHamsterPoster(c: Ctx, x: number, y: number) {
   c.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = (i * Math.PI) / 5 - Math.PI / 2;
-    const r = i % 2 === 0 ? 7 : 3;
+    const r = i % 2 === 0 ? 7.5 : 3.2;
     const px = x + 39 + Math.cos(a) * r;
     const py = y + 88 + Math.sin(a) * r;
     if (i === 0) c.moveTo(px, py);
@@ -177,48 +304,66 @@ function drawHamsterPoster(c: Ctx, x: number, y: number) {
   }
   c.closePath();
   c.fill();
+  strokeInk(c, 1.4);
 }
 
 function drawClock(c: Ctx, cx: number, cy: number) {
-  sphere(c, cx, cy, 30, 30, 0x30343f);
-  c.fillStyle = '#fbfbf7';
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(cx, cy, 34, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#e8281e';
+  c.beginPath();
+  c.arc(cx, cy, 31, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#fff8e0';
   c.beginPath();
   c.arc(cx, cy, 25, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = '#30343f';
-  c.lineWidth = 2;
+  c.strokeStyle = INK;
+  c.lineWidth = 1.8;
+  c.stroke();
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
+    c.lineWidth = i % 3 === 0 ? 2.6 : 1.6;
     c.beginPath();
-    c.moveTo(cx + Math.cos(a) * 21, cy + Math.sin(a) * 21);
-    c.lineTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24);
+    c.moveTo(cx + Math.cos(a) * (i % 3 === 0 ? 18 : 20.5), cy + Math.sin(a) * (i % 3 === 0 ? 18 : 20.5));
+    c.lineTo(cx + Math.cos(a) * 23.5, cy + Math.sin(a) * 23.5);
     c.stroke();
   }
   // 16:58 – Feierabend naht
   c.lineCap = 'round';
-  c.lineWidth = 3;
+  c.lineWidth = 3.4;
   c.beginPath();
   c.moveTo(cx, cy);
   c.lineTo(cx + Math.cos(Math.PI * 0.5 + 0.1) * 12, cy + Math.sin(Math.PI * 0.5 + 0.1) * 12);
   c.stroke();
-  c.lineWidth = 2;
-  c.strokeStyle = '#c0392b';
+  c.lineWidth = 2.4;
+  c.strokeStyle = '#c4001a';
   c.beginPath();
   c.moveTo(cx, cy);
   c.lineTo(cx + Math.cos(-Math.PI * 0.5 + 0.6) * 19, cy + Math.sin(-Math.PI * 0.5 + 0.6) * 19);
   c.stroke();
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(cx, cy, 2.6, 0, Math.PI * 2);
+  c.fill();
 }
 
 function drawBoardWall(c: Ctx, x: number, y: number, t: Theme) {
-  block(c, x - 4, y - 4, 178, 98, 0x9aa3b2, 3);
-  c.fillStyle = '#fdfdfb';
+  inkRect(c, x - 5, y - 5, 180, 100, 4, '#c4001a', 3);
+  c.fillStyle = '#fffdf2';
   c.fillRect(x, y, 170, 90);
-  c.font = 'bold 11px Arial';
-  c.fillStyle = hex(t.accent);
+  c.strokeStyle = INK;
+  c.lineWidth = 1.5;
+  c.strokeRect(x, y, 170, 90);
+  c.font = `13px ${FONT_C}`;
+  c.fillStyle = '#c4001a';
   c.textAlign = 'left';
-  c.fillText('UStVA bis 10.!', x + 8, y + 18);
-  c.strokeStyle = '#d63b3b';
-  c.lineWidth = 2;
+  c.fillText('UStVA bis 10.!', x + 8, y + 19);
+  c.strokeStyle = '#e8281e';
+  c.lineWidth = 3;
+  c.lineJoin = 'round';
   c.beginPath();
   c.moveTo(x + 10, y + 76);
   c.lineTo(x + 42, y + 52);
@@ -226,28 +371,26 @@ function drawBoardWall(c: Ctx, x: number, y: number, t: Theme) {
   c.lineTo(x + 104, y + 34);
   c.lineTo(x + 150, y + 28);
   c.stroke();
-  c.fillStyle = '#4a4f5c';
-  c.font = '9px Arial';
-  c.fillText('19 % ?!', x + 112, y + 70);
-  c.strokeStyle = 'rgba(0,0,0,0.25)';
-  c.lineWidth = 1;
+  c.fillStyle = INK;
+  c.font = `11px ${FONT_C}`;
+  c.fillText('19 % ?!', x + 112, y + 72);
   // Ablage
-  block(c, x - 4, y + 94, 178, 6, 0x7a8394, 2);
+  inkRect(c, x - 5, y + 95, 180, 7, 2, hex(shade(t.trim, 0.1)), 2);
 }
 
 function drawExitSign(c: Ctx, x: number, y: number) {
-  block(c, x, y, 112, 30, 0x0f6a35, 5);
-  c.fillStyle = 'rgba(120,255,170,0.25)';
-  rr(c, x + 3, y + 3, 106, 24, 3);
+  inkRect(c, x, y, 112, 32, 6, '#17a34a', 3);
+  c.fillStyle = 'rgba(255,255,255,0.25)';
+  rr(c, x + 4, y + 4, 104, 9, 4);
   c.fill();
-  c.fillStyle = '#c9ffd9';
-  c.font = 'bold 14px Arial';
+  c.fillStyle = '#f4fff0';
+  c.font = `16px ${FONT_C}`;
   c.textAlign = 'left';
-  c.fillText('AUSGANG', x + 8, y + 21);
+  c.fillText('AUSGANG', x + 8, y + 23);
   c.beginPath();
-  c.moveTo(x + 94, y + 8);
-  c.lineTo(x + 104, y + 15);
-  c.lineTo(x + 94, y + 22);
+  c.moveTo(x + 93, y + 8);
+  c.lineTo(x + 104, y + 16);
+  c.lineTo(x + 93, y + 24);
   c.closePath();
   c.fill();
 }
@@ -258,7 +401,7 @@ export function ensureThemeTextures(scene: Phaser.Scene, themeKey: string) {
   const w = TILE_W + 2;
 
   makeTex(scene, `${p}wallA`, w, FLOOR_Y, (c, cw, ch) => {
-    wallBase(c, cw, ch, t);
+    wallBase(c, cw, ch, t, [470, 190, 34]);
     drawWindow(c, t, 11);
   });
   makeTex(scene, `${p}wallB`, w, FLOOR_Y, (c, cw, ch) => {
@@ -269,7 +412,7 @@ export function ensureThemeTextures(scene: Phaser.Scene, themeKey: string) {
     drawExitSign(c, 380, 46);
   });
   makeTex(scene, `${p}wallC`, w, FLOOR_Y, (c, cw, ch) => {
-    wallBase(c, cw, ch, t);
+    wallBase(c, cw, ch, t, [40, 200, 30]);
     drawWindow(c, t, 29);
   });
 
@@ -279,30 +422,40 @@ export function ensureThemeTextures(scene: Phaser.Scene, themeKey: string) {
     g.addColorStop(1, hex(t.floorA));
     c.fillStyle = g;
     c.fillRect(0, 0, cw, ch);
-    // Laufweg (Spur des Spielers)
-    const lane = c.createLinearGradient(0, 34, 0, 76);
-    lane.addColorStop(0, 'rgba(255,255,255,0.0)');
-    lane.addColorStop(0.5, 'rgba(255,255,255,0.10)');
-    lane.addColorStop(1, 'rgba(255,255,255,0.0)');
-    c.fillStyle = lane;
-    c.fillRect(0, 34, cw, 42);
-    // Teppichfliesen
-    c.fillStyle = 'rgba(0,0,0,0.10)';
-    for (let x = 0; x < cw; x += 65) c.fillRect(x, 0, 1.6, ch);
-    c.fillStyle = 'rgba(255,255,255,0.06)';
-    for (let x = 1.6; x < cw; x += 65) c.fillRect(x, 0, 1, ch);
-    for (const y of [26, 58, 100]) {
-      c.fillStyle = 'rgba(0,0,0,0.10)';
-      c.fillRect(0, y, cw, 1.6);
-      c.fillStyle = 'rgba(255,255,255,0.06)';
-      c.fillRect(0, y + 1.6, cw, 1);
+    // Karo-Fliesen (abwechselnd heller)
+    for (let row = 0; row < 4; row++) {
+      const y0 = [0, 26, 58, 100][row];
+      const y1 = [26, 58, 100, ch][row];
+      for (let x = 0; x < cw; x += 65) {
+        if ((Math.floor(x / 65) + row) % 2 === 0) {
+          c.fillStyle = 'rgba(255,255,255,0.07)';
+          c.fillRect(x, y0, 65, y1 - y0);
+        }
+      }
     }
-    // Schatten der Wand
+    // Fugen
+    c.fillStyle = 'rgba(30,8,6,0.38)';
+    for (let x = 0; x < cw; x += 65) c.fillRect(x, 0, 2, ch);
+    for (const y of [26, 58, 100]) c.fillRect(0, y, cw, 2);
+    // Laufspur: gelbe Strichlinie (gibt Geschwindigkeitsgefühl)
+    c.fillStyle = '#ffc800';
+    for (let x = 6; x < cw - 20; x += 52) {
+      c.beginPath();
+      c.moveTo(x + 6, 74);
+      c.lineTo(x + 38, 74);
+      c.lineTo(x + 34, 80);
+      c.lineTo(x + 2, 80);
+      c.closePath();
+      c.fill();
+    }
+    // Schatten der Wand + dunkle Kante
     const sh = c.createLinearGradient(0, 0, 0, 30);
-    sh.addColorStop(0, 'rgba(0,0,0,0.35)');
-    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    sh.addColorStop(0, 'rgba(20,4,2,0.5)');
+    sh.addColorStop(1, 'rgba(20,4,2,0)');
     c.fillStyle = sh;
     c.fillRect(0, 0, cw, 30);
+    c.fillStyle = INK;
+    c.fillRect(0, 0, cw, 3);
   });
 }
 
@@ -342,10 +495,10 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_partition', 176, 124, c => {
-    block(c, 2, 6, 172, 118, 0x8a98ad, 4);
-    c.fillStyle = 'rgba(0,0,0,0.06)';
+    block(c, 2, 6, 172, 118, 0x4a90e2, 4);
+    c.fillStyle = 'rgba(0,20,80,0.10)';
     for (let x = 10; x < 170; x += 8) c.fillRect(x, 10, 1, 110);
-    block(c, 0, 0, 176, 9, 0x5e6a82, 4);
+    block(c, 0, 0, 176, 9, 0x1f5fb0, 4);
     // Notizzettel
     const notes: [number, number, number][] = [[14, 24, 0xffe27a], [34, 30, 0xff9db1], [128, 20, 0x9be3a6], [148, 34, 0xffe27a]];
     for (const [x, y, col] of notes) {
@@ -358,7 +511,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_chairback', 36, 52, c => {
-    block(c, 2, 2, 32, 36, 0x3a4256, 12);
+    block(c, 2, 2, 32, 36, 0xd8281e, 12);
     c.fillStyle = 'rgba(255,255,255,0.1)';
     rr(c, 6, 6, 6, 26, 3);
     c.fill();
@@ -375,15 +528,15 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.fill();
     sphere(c, 112, 44, 4.5, 4.5, 0xb9c0cf);
     // Schreibtisch
-    block(c, 0, 70, 150, 9, 0xc4925b, 3);
+    block(c, 0, 70, 150, 9, 0xf0a640, 3);
     c.fillStyle = 'rgba(255,255,255,0.22)';
     c.fillRect(2, 71, 146, 1.6);
-    block(c, 4, 79, 142, 53, 0x9c6e3f, 2);
+    block(c, 4, 79, 142, 53, 0xb8681f, 2);
     // Schubladenblock rechts
     c.fillStyle = 'rgba(0,0,0,0.16)';
     c.fillRect(100, 81, 44, 49);
     for (const y of [84, 100, 116]) {
-      block(c, 102, y, 40, 13, 0xa97a48, 2);
+      block(c, 102, y, 40, 13, 0xd08a30, 2);
       c.fillStyle = '#e9d9b4';
       rr(c, 114, y + 5, 16, 3, 1.5);
       c.fill();
@@ -406,8 +559,8 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.beginPath();
     c.arc(64, 64, 56, 0, Math.PI * 2);
     c.fill();
-    c.strokeStyle = '#b9c4d6';
-    c.lineWidth = 3;
+    c.strokeStyle = '#ffd23f';
+    c.lineWidth = 3.5;
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       c.beginPath();
@@ -416,8 +569,8 @@ export function ensurePropTextures(scene: Phaser.Scene) {
       c.stroke();
     }
     const g = c.createLinearGradient(0, 0, 128, 128);
-    g.addColorStop(0, '#f2f6fb');
-    g.addColorStop(1, '#7c8aa3');
+    g.addColorStop(0, '#fff3a0');
+    g.addColorStop(1, '#e8a000');
     c.strokeStyle = g;
     c.lineWidth = 7;
     c.beginPath();
@@ -427,12 +580,12 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.fillStyle = '#ff5d5d';
     rr(c, 60, 4, 8, 12, 2);
     c.fill();
-    sphere(c, 64, 64, 7, 7, 0x9aa7bd);
+    sphere(c, 64, 64, 8, 8, 0xe8281e);
   });
 
   makeTex(scene, 'p_wheel_stand', 120, 74, c => {
-    c.strokeStyle = '#6d7a92';
-    c.lineWidth = 6;
+    c.strokeStyle = '#c4001a';
+    c.lineWidth = 7;
     c.lineCap = 'round';
     c.beginPath();
     c.moveTo(60, 2);
@@ -440,7 +593,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.moveTo(60, 2);
     c.lineTo(110, 68);
     c.stroke();
-    block(c, 2, 66, 116, 8, 0x4f5a70, 3);
+    block(c, 2, 66, 116, 8, 0x7a0f1a, 3);
   });
 
   makeTex(scene, 'p_plant', 64, 104, c => {
@@ -475,7 +628,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_shelf', 116, 122, c => {
-    block(c, 2, 2, 112, 120, 0x7a5636, 3);
+    block(c, 2, 2, 112, 120, 0xb8681f, 3);
     const rnd = seeded(7);
     const cols = [0xc0392b, 0x2f6fed, 0x2fa84f, 0xf1b92f, 0x8e5bd9, 0xeeeeee, 0x23a6b8];
     [8, 44, 80].forEach(y => {
@@ -494,9 +647,9 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_cabinet', 60, 96, c => {
-    block(c, 4, 4, 52, 92, 0x8f9db0, 3);
+    block(c, 4, 4, 52, 92, 0xd8281e, 3);
     for (const y of [8, 36, 64]) {
-      block(c, 8, y, 44, 25, 0xa3b0c2, 2);
+      block(c, 8, y, 44, 25, 0xf0483a, 2);
       c.fillStyle = '#e9eef5';
       rr(c, 20, y + 14, 20, 4, 2);
       c.fill();
@@ -507,7 +660,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_fridge', 60, 118, c => {
-    block(c, 4, 2, 52, 116, 0xdfe7f0, 6);
+    block(c, 4, 2, 52, 116, 0xfff0d0, 6);
     c.fillStyle = 'rgba(0,0,0,0.18)';
     c.fillRect(4, 40, 52, 2);
     capsule(c, 46, 10, 4, 22, 0x8a96a8, 2);
@@ -522,8 +675,8 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_coffeebar', 116, 96, c => {
-    block(c, 2, 40, 112, 56, 0xb58852, 3);
-    block(c, 0, 36, 116, 8, 0xe4cfa6, 3);
+    block(c, 2, 40, 112, 56, 0xd8862a, 3);
+    block(c, 0, 36, 116, 8, 0xffe9a8, 3);
     c.fillStyle = 'rgba(0,0,0,0.15)';
     c.fillRect(58, 46, 2, 48);
     block(c, 14, 4, 32, 33, 0x30354a, 5);
@@ -537,8 +690,8 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_lamp', 72, 170, c => {
-    c.strokeStyle = '#3a3f4e';
-    c.lineWidth = 2;
+    c.strokeStyle = '#2a0f0c';
+    c.lineWidth = 2.4;
     c.beginPath();
     c.moveTo(36, 0);
     c.lineTo(36, 40);
@@ -554,7 +707,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.lineTo(0, 170);
     c.closePath();
     c.fill();
-    c.fillStyle = '#2f3544';
+    c.fillStyle = '#d8281e';
     c.beginPath();
     c.moveTo(30, 38);
     c.lineTo(42, 38);
@@ -562,6 +715,7 @@ export function ensurePropTextures(scene: Phaser.Scene) {
     c.lineTo(16, 66);
     c.closePath();
     c.fill();
+    strokeInk(c, 2);
     c.fillStyle = '#fff3c4';
     rr(c, 18, 64, 36, 4, 2);
     c.fill();
@@ -569,14 +723,14 @@ export function ensurePropTextures(scene: Phaser.Scene) {
 
   makeTex(scene, 'p_door', 96, 168, c => {
     // Schild
-    block(c, 14, 0, 68, 24, 0x0f6a35, 5);
-    c.fillStyle = '#c9ffd9';
-    c.font = 'bold 15px Arial';
+    block(c, 14, 0, 68, 24, 0x17a34a, 5);
+    c.fillStyle = '#f4fff0';
+    c.font = `15px ${FONT_C}`;
     c.textAlign = 'center';
     c.fillText('EXIT', 48, 18);
     // Rahmen + Tür
-    block(c, 6, 28, 84, 140, 0x3b2b20, 4);
-    block(c, 12, 34, 72, 134, 0x4fae6a, 3);
+    block(c, 6, 28, 84, 140, 0x5a2a14, 4);
+    block(c, 12, 34, 72, 134, 0x22b85a, 3);
     block(c, 20, 44, 56, 46, 0xcdeeff, 3);
     c.fillStyle = 'rgba(255,255,255,0.35)';
     c.beginPath();
@@ -593,12 +747,12 @@ export function ensurePropTextures(scene: Phaser.Scene) {
   });
 
   makeTex(scene, 'p_door_open', 96, 168, c => {
-    block(c, 14, 0, 68, 24, 0x0f6a35, 5);
-    c.fillStyle = '#c9ffd9';
-    c.font = 'bold 15px Arial';
+    block(c, 14, 0, 68, 24, 0x17a34a, 5);
+    c.fillStyle = '#f4fff0';
+    c.font = `15px ${FONT_C}`;
     c.textAlign = 'center';
     c.fillText('EXIT', 48, 18);
-    block(c, 6, 28, 84, 140, 0x3b2b20, 4);
+    block(c, 6, 28, 84, 140, 0x5a2a14, 4);
     const g = c.createLinearGradient(0, 34, 0, 168);
     g.addColorStop(0, '#fffbe0');
     g.addColorStop(1, '#ffe9a0');

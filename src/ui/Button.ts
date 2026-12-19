@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { makeTex, pic, txt } from '../game/view';
-import { rr, shade, hex } from '../game/art/draw';
+import { FONT_BOLD, makeTex, pic, txt } from '../game/view';
+import { INK, rr, shade, hex } from '../game/art/draw';
 
 export interface ButtonOptions {
   width?: number;
@@ -25,47 +25,55 @@ export function makeButton(
   const key = `btn_${w}_${h}_${color.toString(16)}`;
 
   makeTex(scene, key, w, h + 8, c => {
-    const r = h * 0.3;
-    // weicher Schlagschatten
-    c.fillStyle = 'rgba(0,0,0,0.20)';
-    rr(c, 0, 9, w, h - 1, r);
+    const r = h * 0.28;
+    // fester Schlagschatten
+    c.fillStyle = 'rgba(30,5,0,0.42)';
+    rr(c, 1, 8, w - 2, h - 2, r);
     c.fill();
-    c.fillStyle = 'rgba(0,0,0,0.32)';
-    rr(c, 1, 6, w - 2, h - 1, r);
+    // Tiefe (dunklere Unterkante) mit Ink-Rand
+    c.fillStyle = INK;
+    rr(c, 0, 0, w, h, r + 1);
     c.fill();
-    // dunkler Rand = Dicke des Buttons
-    c.fillStyle = hex(shade(color, -0.5));
-    rr(c, 0, 0, w, h, r);
+    c.fillStyle = hex(shade(color, -0.45));
+    rr(c, 2.5, 2.5, w - 5, h - 3, r - 1);
     c.fill();
     // Körper mit Verlauf
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, hex(shade(color, 0.34)));
-    g.addColorStop(0.55, hex(shade(color, 0.02)));
-    g.addColorStop(1, hex(shade(color, -0.24)));
+    g.addColorStop(0, hex(shade(color, 0.3)));
+    g.addColorStop(0.55, hex(shade(color, 0.0)));
+    g.addColorStop(1, hex(shade(color, -0.16)));
     c.fillStyle = g;
-    rr(c, 2, 2, w - 4, h - 5, r - 1);
+    rr(c, 2.5, 2.5, w - 5, h - 9, r - 1);
     c.fill();
-    // Glanz oben
-    const gl = c.createLinearGradient(0, 3, 0, 3 + h * 0.46);
-    gl.addColorStop(0, 'rgba(255,255,255,0.42)');
-    gl.addColorStop(1, 'rgba(255,255,255,0.06)');
-    c.fillStyle = gl;
-    rr(c, 5, 4, w - 10, h * 0.44, r * 0.8);
-    c.fill();
-    // heller Innenrand unten
-    c.strokeStyle = 'rgba(255,255,255,0.18)';
-    c.lineWidth = 1.5;
-    rr(c, 3, 3, w - 6, h - 7, r - 2);
+    c.strokeStyle = INK;
+    c.lineWidth = 1.6;
+    rr(c, 2.5, 2.5, w - 5, h - 9, r - 1);
     c.stroke();
+    // Glanzstreifen
+    c.fillStyle = 'rgba(255,255,255,0.40)';
+    rr(c, 8, 6, w - 16, h * 0.26, r * 0.6);
+    c.fill();
+    // Nieten links und rechts
+    for (const nx of [10, w - 10]) {
+      c.fillStyle = INK;
+      c.beginPath();
+      c.arc(nx, (h - 6) / 2, 3.1, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.6)';
+      c.beginPath();
+      c.arc(nx - 0.8, (h - 6) / 2 - 0.9, 1.1, 0, Math.PI * 2);
+      c.fill();
+    }
   });
 
   const cont = scene.add.container(x, y);
   const img = pic(scene, 0, -3, key);
   img.setInteractive({ useHandCursor: true });
-  const text = txt(scene, 0, -3, label, opts.fontSize ?? Math.round(h * 0.4), opts.textColor ?? '#ffffff', {
-    stroke: '#00000055',
-    strokeThickness: 4,
-    shadow: { offsetX: 0, offsetY: 2, color: '#00000066', blur: 0, fill: true }
+  const text = txt(scene, 0, -5, label, opts.fontSize ?? Math.round(h * 0.42), opts.textColor ?? '#ffffff', {
+    fontFamily: FONT_BOLD,
+    stroke: INK,
+    strokeThickness: 5,
+    shadow: { offsetX: 0, offsetY: 2, color: '#2a0f0c', blur: 0, fill: true }
   });
   text.setOrigin(0.5);
   cont.add([img, text]);

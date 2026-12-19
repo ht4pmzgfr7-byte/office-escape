@@ -23,6 +23,19 @@ export type RigMode =
   | 'point'
   | 'wave';
 
+/** Gemeinsame Schnittstelle aller Figuren (gezeichnetes Rig und Bild-Figur). */
+export interface RigLike {
+  root: Phaser.GameObjects.Container;
+  steps: number;
+  readonly spec: RigSpec;
+  readonly height: number;
+  setFlip(f: 1 | -1): void;
+  setOuch(on: boolean): void;
+  squash(x: number, y: number): void;
+  update(dt: number, mode: RigMode, vy?: number, cadence?: number): void;
+  destroy(): void;
+}
+
 interface Layout {
   hip: number;
   torsoY: number;
@@ -516,7 +529,7 @@ function hamsterLeg(c: Ctx, s: RigSpec) {
 
 // ---------------------------------------------------------------- Rig-Klasse
 
-export class Rig {
+export class Rig implements RigLike {
   public root: Phaser.GameObjects.Container;
   public pose: Phaser.GameObjects.Container;
   public steps = 0;

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SCENES } from './SceneKeys';
 import { LEVELS } from '../../config/levels';
 import { THEMES } from '../art/propArt';
-import { hex, rr, shade } from '../art/draw';
+import { INK, hex, rr, shade, strokeInk } from '../art/draw';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
 import { makeButton } from '../../ui/Button';
@@ -22,22 +22,25 @@ function levelCardTexture(scene: Phaser.Scene, theme: Theme, unlocked: boolean):
   makeTex(scene, key, CW + 16, CH + 18, c => {
     const x = 8;
     const y = 6;
-    // Schatten
-    c.fillStyle = 'rgba(0,0,0,0.35)';
-    rr(c, x, y + 6, CW, CH, 18);
+    // Schlagschatten
+    c.fillStyle = 'rgba(30,5,0,0.45)';
+    rr(c, x, y + 7, CW, CH, 18);
     c.fill();
-    // Rand
-    c.fillStyle = unlocked ? hex(theme.accent) : '#3a3e5c';
+    // Ink-Rand + Farbrand
+    c.fillStyle = INK;
+    rr(c, x - 2, y - 2, CW + 4, CH + 4, 20);
+    c.fill();
+    c.fillStyle = unlocked ? hex(theme.accent) : '#6a4a44';
     rr(c, x, y, CW, CH, 18);
     c.fill();
 
     c.save();
-    rr(c, x + 3, y + 3, CW - 6, CH - 6, 15);
+    rr(c, x + 4, y + 4, CW - 8, CH - 8, 14);
     c.clip();
-    // Körper
+    // Körper (dunkles Braunrot)
     const body = c.createLinearGradient(0, y, 0, y + CH);
-    body.addColorStop(0, unlocked ? '#2c3270' : '#2e3250');
-    body.addColorStop(1, unlocked ? '#171a40' : '#1a1c33');
+    body.addColorStop(0, unlocked ? '#4a1a14' : '#3a2a28');
+    body.addColorStop(1, unlocked ? '#2a0f0c' : '#241817');
     c.fillStyle = body;
     c.fillRect(x, y, CW, CH);
 
@@ -47,8 +50,8 @@ function levelCardTexture(scene: Phaser.Scene, theme: Theme, unlocked: boolean):
       wall.addColorStop(0, hex(theme.wallTop));
       wall.addColorStop(1, hex(theme.wallBot));
     } else {
-      wall.addColorStop(0, '#59607f');
-      wall.addColorStop(1, '#3d4260');
+      wall.addColorStop(0, '#8a7a76');
+      wall.addColorStop(1, '#5a4a46');
     }
     c.fillStyle = wall;
     c.fillRect(x, y, CW, HEAD);
@@ -60,20 +63,41 @@ function levelCardTexture(scene: Phaser.Scene, theme: Theme, unlocked: boolean):
         c.fillStyle = sky;
         rr(c, wx, y + 12, 38, 34, 3);
         c.fill();
-        c.fillStyle = hex(shade(theme.trim, -0.1));
+        c.strokeStyle = INK;
+        c.lineWidth = 2.4;
+        c.stroke();
+        c.fillStyle = INK;
         c.fillRect(wx + 18, y + 12, 2, 34);
       }
       // Schreibtisch-Silhouette
-      c.fillStyle = hex(shade(theme.floorB, -0.2));
+      c.fillStyle = hex(shade(theme.floorB, 0.1));
       rr(c, x + 58, y + 40, 44, 6, 2);
       c.fill();
+      strokeInk(c, 1.6);
+      c.fillStyle = INK;
       c.fillRect(x + 62, y + 46, 3, 10);
       c.fillRect(x + 95, y + 46, 3, 10);
     }
-    c.fillStyle = unlocked ? hex(theme.floorA) : '#454a68';
-    c.fillRect(x, y + HEAD - 20, CW, 20);
-    c.fillStyle = 'rgba(255,255,255,0.12)';
-    c.fillRect(x, y + HEAD - 20, CW, 2);
+    c.fillStyle = unlocked ? hex(theme.floorA) : '#5a4a46';
+    c.fillRect(x, y + HEAD - 18, CW, 18);
+    // Warnstreifen als Fußleiste
+    c.save();
+    c.beginPath();
+    c.rect(x, y + HEAD - 18, CW, 6);
+    c.clip();
+    c.fillStyle = unlocked ? '#ffc800' : '#8a7a50';
+    c.fillRect(x, y + HEAD - 18, CW, 6);
+    c.fillStyle = INK;
+    for (let sx = x - 8; sx < x + CW + 8; sx += 12) {
+      c.beginPath();
+      c.moveTo(sx, y + HEAD - 12);
+      c.lineTo(sx + 6, y + HEAD - 12);
+      c.lineTo(sx + 12, y + HEAD - 18);
+      c.lineTo(sx + 6, y + HEAD - 18);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
     // Glanz auf dem Kopf
     const gl = c.createLinearGradient(0, y, 0, y + HEAD);
     gl.addColorStop(0, 'rgba(255,255,255,0.20)');
@@ -81,8 +105,8 @@ function levelCardTexture(scene: Phaser.Scene, theme: Theme, unlocked: boolean):
     c.fillStyle = gl;
     c.fillRect(x, y, CW, HEAD);
     // Trennlinie
-    c.fillStyle = 'rgba(0,0,0,0.35)';
-    c.fillRect(x, y + HEAD, CW, 3);
+    c.fillStyle = INK;
+    c.fillRect(x, y + HEAD, CW, 3.5);
     c.restore();
   });
   return key;
@@ -99,12 +123,12 @@ export class LevelSelectScene extends Phaser.Scene {
     setupCamera(this);
     fadeIn(this);
     this.audio = new AudioSystem(this);
-    backdrop(this, 0x2b2f6b, 0x12122a);
+    backdrop(this, 'red');
 
-    txt(this, W / 2, 34, 'LEVEL AUSWÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 7 }).setOrigin(0.5);
+    txt(this, W / 2, 34, 'LEVEL AUSWÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: INK, strokeThickness: 8 }).setOrigin(0.5);
     const rx = W - marginR(18) - 54;
     pic(this, rx - 22, 34, 'it_coin');
-    txt(this, rx, 34, String(SaveSystem.getTotalCoins()), 22, '#ffe27a', { stroke: '#1a1a2e', strokeThickness: 4 }).setOrigin(0, 0.5);
+    txt(this, rx, 34, String(SaveSystem.getTotalCoins()), 22, '#ffe27a', { stroke: INK, strokeThickness: 5 }).setOrigin(0, 0.5);
 
     const gx = Math.min(184, (W - 2 * Math.max(marginL(), marginR()) - CW) / 4);
     const gy = CH + 14;
@@ -123,11 +147,11 @@ export class LevelSelectScene extends Phaser.Scene {
 
       if (unlocked) {
         cont.add(
-          txt(this, -CW / 2 + 16, -CH / 2 + 8, String(lvl.id), 42, '#ffffff', { fontFamily: FONT_BOLD, stroke: '#00000088', strokeThickness: 7 })
+          txt(this, -CW / 2 + 16, -CH / 2 + 8, String(lvl.id), 42, '#ffffff', { fontFamily: FONT_BOLD, stroke: INK, strokeThickness: 8 })
             .setOrigin(0, 0)
         );
         cont.add(
-          txt(this, 0, -CH / 2 + HEAD + 7, lvl.subtitle, 13, '#e8ecff', { align: 'center', wordWrap: { width: CW - 22 } }).setOrigin(0.5, 0)
+          txt(this, 0, -CH / 2 + HEAD + 7, lvl.subtitle, 13, '#fff1d0', { align: 'center', wordWrap: { width: CW - 22 } }).setOrigin(0.5, 0)
         );
         const stars = SaveSystem.getStars(lvl.id);
         for (let s = 0; s < 3; s++) {
@@ -135,7 +159,7 @@ export class LevelSelectScene extends Phaser.Scene {
         }
         const best = SaveSystem.getBestScore(lvl.id);
         cont.add(
-          txt(this, 0, CH / 2 - 11, best > 0 ? `Best ${best}` : 'Neu', 12, best > 0 ? '#ffe27a' : '#9fb4ff').setOrigin(0.5)
+          txt(this, 0, CH / 2 - 11, best > 0 ? `Best ${best}` : 'Neu', 12, best > 0 ? '#ffe27a' : '#ffd6a0').setOrigin(0.5)
         );
         bg.setInteractive({ useHandCursor: true });
         bg.on('pointerdown', () => this.tweens.add({ targets: cont, scale: 0.95, duration: 70 }));
@@ -146,8 +170,8 @@ export class LevelSelectScene extends Phaser.Scene {
         });
       } else {
         cont.add(pic(this, 0, -CH / 2 + HEAD / 2 - 2, 'ui_lock').setScale(0.8));
-        cont.add(txt(this, 0, CH / 2 - 38, `Level ${lvl.id}`, 15, '#8a8fb0').setOrigin(0.5));
-        cont.add(txt(this, 0, CH / 2 - 16, 'gesperrt', 11, '#6d7295').setOrigin(0.5));
+        cont.add(txt(this, 0, CH / 2 - 38, `Level ${lvl.id}`, 15, '#c9a79a').setOrigin(0.5));
+        cont.add(txt(this, 0, CH / 2 - 16, 'gesperrt', 11, '#a88a80').setOrigin(0.5));
       }
 
       // Karten springen nacheinander ein

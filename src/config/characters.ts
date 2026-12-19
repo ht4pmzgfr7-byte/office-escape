@@ -1,8 +1,8 @@
 // Zentrale Charakter-Konfiguration.
 // Die Figuren sind Cartoon-Charaktere, die dem Titelbild des Spiels nachempfunden
-// sind. Sie werden prozedural gezeichnet (kein fremdes Bildmaterial) und als
-// "Rig" (Körperteile, die einzeln animiert werden) bewegt, siehe
-// src/game/characters/Rig.ts.
+// sind. Im Spiel werden sie aus dem Titelbild ausgeschnitten (Kopf + Körper,
+// src/game/characters/StickerRig.ts); fehlen die Bilder, zeichnet das
+// prozedurale Rig (src/game/characters/Rig.ts) Ersatzfiguren.
 
 export type CharacterId = 'flitzer' | 'chef' | 'gemuetlicher';
 
@@ -30,6 +30,8 @@ export interface RigSpec {
   width?: number;
   /** Anzeige-Skalierung des gesamten Rigs */
   scale: number;
+  /** Name des Bild-Figuren-Satzes (src/config/stickers.ts); ohne Bilder wird gezeichnet */
+  sticker?: string;
   /** Böser Gesichtsausdruck, rote Augen, Anzug (Boss) */
   angry?: boolean;
 }
@@ -76,7 +78,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
       hairStyle: 'fade',
       beard: 0x4a3426,
       hoodie: true,
-      scale: 0.86
+      sticker: 'flitzer',
+      scale: 0.9
     }
   },
   chef: {
@@ -99,7 +102,8 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
       pants: 0xd9a55f,
       shoes: 0xd9a55f,
       emblem: 'A',
-      scale: 0.84
+      sticker: 'chef',
+      scale: 0.9
     }
   },
   gemuetlicher: {
@@ -123,6 +127,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDefinition> = {
       hairStyle: 'curly',
       hoodie: true,
       width: 1.3,
+      sticker: 'gemuetlicher',
       scale: 0.9
     }
   }
@@ -134,12 +139,12 @@ export const CHARACTER_ORDER: CharacterId[] = ['flitzer', 'chef', 'gemuetlicher'
 export const BOSS_RIG: RigSpec = {
   id: 'boss',
   kind: 'hamster',
-  skin: 0x6b4a3a,
-  belly: 0xb99a7c,
-  outfit: 0x2a2d3c,
-  outfit2: 0xc0392b,
-  pants: 0x6b4a3a,
-  shoes: 0x6b4a3a,
+  skin: 0xb4602c,
+  belly: 0xf0cf9a,
+  outfit: 0x23305e,
+  outfit2: 0xe8281e,
+  pants: 0xb4602c,
+  shoes: 0xb4602c,
   scale: 1.9,
   angry: true
 };

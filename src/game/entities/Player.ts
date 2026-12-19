@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CharacterDefinition } from '../../config/characters';
-import { Rig, RigMode } from '../characters/Rig';
+import { RigLike, RigMode } from '../characters/Rig';
+import { createRig } from '../characters/createRig';
 import { pic } from '../view';
 import {
   JUMP_GRAVITY_DOWN as GRAVITY_DOWN,
@@ -21,7 +22,7 @@ const HIT_MS = 420;
 const INVULN_MS = 1700;
 
 export class Player {
-  public rig: Rig;
+  public rig: RigLike;
   public shadow: Phaser.GameObjects.Image;
   public x: number;
   public y: number;
@@ -55,7 +56,7 @@ export class Player {
     this.shadow.setDepth(4);
     this.shadow.setScale(0.9, 1);
 
-    this.rig = new Rig(scene, { ...def.rig, scale: def.rig.scale * 1.12 }, x, groundY);
+    this.rig = createRig(scene, { ...def.rig, scale: def.rig.scale * 1.12 }, x, groundY);
     this.rig.root.setDepth(30);
   }
 

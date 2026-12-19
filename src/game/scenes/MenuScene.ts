@@ -5,7 +5,8 @@ import { LEVELS } from '../../config/levels';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
 import { OfficeBackground } from '../systems/Background';
-import { Rig } from '../characters/Rig';
+import { Rig, RigLike } from '../characters/Rig';
+import { createRig } from '../characters/createRig';
 import { Lighting } from '../systems/Lighting';
 import { makeButton } from '../../ui/Button';
 import { createTitleLogo } from '../../ui/TitleLogo';
@@ -15,7 +16,7 @@ import { GROUND_Y, H, W, marginL, marginR, pic, setupCamera, txt } from '../view
 export class MenuScene extends Phaser.Scene {
   private audio!: AudioSystem;
   private bg!: OfficeBackground;
-  private hero!: Rig;
+  private hero!: RigLike;
   private boss!: Rig;
   private lighting!: Lighting;
 
@@ -33,7 +34,7 @@ export class MenuScene extends Phaser.Scene {
 
     // Held läuft, Boss jagt
     const def = CHARACTERS[SaveSystem.getSelectedCharacter()];
-    this.hero = new Rig(this, { ...def.rig, scale: def.rig.scale * 1.15 }, 300, GROUND_Y);
+    this.hero = createRig(this, { ...def.rig, scale: def.rig.scale * 1.15 }, 300, GROUND_Y);
     this.hero.root.setDepth(30);
     this.boss = new Rig(this, { ...BOSS_RIG, scale: BOSS_RIG.scale * 1.05 }, 80, GROUND_Y);
     this.boss.root.setDepth(28);
@@ -47,20 +48,21 @@ export class MenuScene extends Phaser.Scene {
     // Buttons rechts, hinter dem Notch-Bereich; dunkles Panel dahinter bis zum Rand
     const bx = W - marginR(22) - 165;
     const panelL = bx - 205;
-    this.add.rectangle((panelL + W) / 2, H / 2, W - panelL, H, 0x0b0b1e, 0.58).setDepth(70);
-    this.add.rectangle(panelL, H / 2, 2, H, 0xffffff, 0.14).setDepth(71);
+    this.add.rectangle((panelL + W) / 2, H / 2, W - panelL, H, 0x2a0f0c, 0.74).setDepth(70);
+    this.add.rectangle(panelL, H / 2, 4, H, 0x2a0f0c, 1).setDepth(71);
+    this.add.rectangle(panelL + 5, H / 2, 3, H, 0xffc800, 0.9).setDepth(71);
     const L = marginL(28) - 28; // Versatz links (Notch)
 
     // Logo
     const logo = createTitleLogo(this, 28 + L + 270, 118, 0.94).setDepth(80);
     this.tweens.add({ targets: logo, scale: 0.97, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    txt(this, 34 + L, 228, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
+    txt(this, 34 + L, 228, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#2a0f0c', strokeThickness: 5 })
       .setOrigin(0, 0)
       .setDepth(80);
 
     // Münzen
     pic(this, 46 + L, H - 34, 'it_coin').setDepth(81);
-    txt(this, 66 + L, H - 34, String(SaveSystem.getTotalCoins()), 20, '#ffe27a', { stroke: '#1a1a2e', strokeThickness: 4 })
+    txt(this, 66 + L, H - 34, String(SaveSystem.getTotalCoins()), 20, '#ffe27a', { stroke: '#2a0f0c', strokeThickness: 4 })
       .setOrigin(0, 0.5)
       .setDepth(81);
 

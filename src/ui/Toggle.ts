@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { makeTex, pic } from '../game/view';
+import { INK, makeTex, pic } from '../game/view';
 
 const TW = 84;
 const TH = 46;
@@ -14,43 +14,53 @@ export function makeToggle(
 ): Phaser.GameObjects.Container {
   const draw = (key: string, on: boolean) =>
     makeTex(scene, key, TW + 8, TH + 10, c => {
-      c.fillStyle = 'rgba(0,0,0,0.35)';
-      c.beginPath();
-      c.roundRect?.(4, 8, TW, TH, TH / 2);
-      if (!c.roundRect) c.rect(4, 8, TW, TH);
+      const path = (x: number, y: number, w: number, h: number) => {
+        c.beginPath();
+        c.roundRect?.(x, y, w, h, h / 2);
+        if (!c.roundRect) c.rect(x, y, w, h);
+      };
+      c.fillStyle = 'rgba(30,5,0,0.4)';
+      path(4, 8, TW, TH);
+      c.fill();
+      c.fillStyle = INK;
+      path(2, 2, TW + 4, TH + 4);
       c.fill();
       const g = c.createLinearGradient(0, 4, 0, 4 + TH);
       if (on) {
-        g.addColorStop(0, '#5be08a');
-        g.addColorStop(1, '#2aa857');
+        g.addColorStop(0, '#6df08f');
+        g.addColorStop(1, '#17a34a');
       } else {
-        g.addColorStop(0, '#6b7290');
-        g.addColorStop(1, '#474c68');
+        g.addColorStop(0, '#8a5a50');
+        g.addColorStop(1, '#5a342e');
       }
       c.fillStyle = g;
-      c.beginPath();
-      c.roundRect?.(4, 4, TW, TH, TH / 2);
-      if (!c.roundRect) c.rect(4, 4, TW, TH);
+      path(4, 4, TW, TH);
       c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.22)';
-      c.beginPath();
-      c.roundRect?.(8, 7, TW - 8, TH * 0.42, TH * 0.21);
-      if (!c.roundRect) c.rect(8, 7, TW - 8, TH * 0.42);
+      c.fillStyle = 'rgba(255,255,255,0.25)';
+      path(9, 7, TW - 10, TH * 0.4);
       c.fill();
     });
   draw('tg_on', true);
   draw('tg_off', false);
   makeTex(scene, 'tg_knob', 44, 48, c => {
-    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fillStyle = 'rgba(30,5,0,0.4)';
     c.beginPath();
     c.arc(22, 27, 19, 0, Math.PI * 2);
     c.fill();
+    c.fillStyle = INK;
+    c.beginPath();
+    c.arc(22, 22, 20, 0, Math.PI * 2);
+    c.fill();
     const g = c.createLinearGradient(0, 3, 0, 41);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(1, '#d5daea');
+    g.addColorStop(0, '#fff6c8');
+    g.addColorStop(1, '#ffc200');
     c.fillStyle = g;
     c.beginPath();
-    c.arc(22, 22, 19, 0, Math.PI * 2);
+    c.arc(22, 22, 17.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.6)';
+    c.beginPath();
+    c.ellipse(16, 14, 6, 3.4, -0.6, 0, Math.PI * 2);
     c.fill();
   });
 

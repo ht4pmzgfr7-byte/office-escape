@@ -35,7 +35,7 @@ export class GameOverScene extends Phaser.Scene {
     setupCamera(this);
     fadeIn(this);
     const audio = new AudioSystem(this);
-    backdrop(this, 0x4a1219, 0x14060a);
+    backdrop(this, 'dark');
     pic(this, W / 2, H / 2, 'vig_dark').setDepth(60);
 
     const PW = 560;
@@ -49,9 +49,9 @@ export class GameOverScene extends Phaser.Scene {
     glassPanel(this, x, H / 2, PW, H - 26, 0x2a0a10, 0.55).setDepth(15);
     const d = this.data$;
 
-    const title = txt(this, x, 62, 'ERWISCHT!', 66, '#ff6b6b', {
+    const title = txt(this, x, 62, 'ERWISCHT!', 66, '#ff5a4a', {
       fontFamily: FONT_BOLD,
-      stroke: '#1a0508',
+      stroke: '#2a0f0c',
       strokeThickness: 12
     })
       .setOrigin(0.5)
@@ -59,10 +59,10 @@ export class GameOverScene extends Phaser.Scene {
     title.setScale(0.2);
     this.tweens.add({ targets: title, scale: 1, duration: 420, ease: 'Back.easeOut' });
 
-    txt(this, x, 126, 'Du wurdest beim Arbeitszeitbetrug erwischt\nund musst unbezahlte Überstunden machen.', 17, '#f5d6d6', {
+    txt(this, x, 126, 'Du wurdest beim Arbeitszeitbetrug erwischt\nund musst unbezahlte Überstunden machen.', 17, '#fff1d0', {
       align: 'center',
       wordWrap: { width: 520 },
-      stroke: '#1a0508',
+      stroke: '#2a0f0c',
       strokeThickness: 4
     })
       .setOrigin(0.5, 0)
@@ -76,15 +76,15 @@ export class GameOverScene extends Phaser.Scene {
     ];
     rows.forEach(([label, val], i) => {
       const yy = 206 + i * 34;
-      txt(this, x - 150, yy, label, 16, '#d9a5a5').setOrigin(0, 0.5).setDepth(20);
-      txt(this, x + 150, yy, val, 24, '#ffffff', { stroke: '#1a0508', strokeThickness: 4 }).setOrigin(1, 0.5).setDepth(20);
+      txt(this, x - 150, yy, label, 16, '#ffd6a0').setOrigin(0, 0.5).setDepth(20);
+      txt(this, x + 150, yy, val, 24, '#ffffff', { stroke: '#2a0f0c', strokeThickness: 4 }).setOrigin(1, 0.5).setDepth(20);
     });
     if (d.isBest) {
-      const nb = txt(this, x, 322, 'NEUER REKORD!', 22, '#ffd23f', { stroke: '#1a0508', strokeThickness: 5 }).setOrigin(0.5).setDepth(20);
+      const nb = txt(this, x, 322, 'NEUER REKORD!', 22, '#ffd23f', { stroke: '#2a0f0c', strokeThickness: 5 }).setOrigin(0.5).setDepth(20);
       this.tweens.add({ targets: nb, scale: 1.12, duration: 500, yoyo: true, repeat: -1 });
     } else {
       const best = SaveSystem.getBestScore(this.levelId);
-      if (best > 0) txt(this, x, 322, `Rekord: ${best}`, 16, '#d9a5a5').setOrigin(0.5).setDepth(20);
+      if (best > 0) txt(this, x, 322, `Rekord: ${best}`, 16, '#ffd6a0').setOrigin(0.5).setDepth(20);
     }
 
     makeButton(this, x - 105, 398, 'NOCHMAL!', () => {

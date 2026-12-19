@@ -1,5 +1,8 @@
 type Ctx = CanvasRenderingContext2D;
 
+/** Farbe der Comic-Umrisse (warmes Fast-Schwarz wie im Titelbild) */
+export const INK = '#2a0f0c';
+
 export function hex(c: number): string {
   return '#' + c.toString(16).padStart(6, '0');
 }
@@ -37,7 +40,7 @@ export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 }
 
 /** Plastisch schattierte Kugel/Ellipse (Licht oben links) */
-export function sphere(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, color: number) {
+export function sphere(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, color: number, ink = true) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(1, ry / rx);
@@ -50,10 +53,18 @@ export function sphere(ctx: Ctx, cx: number, cy: number, rx: number, ry: number,
   ctx.arc(0, 0, rx, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  // Comic-Umriss (nicht bei winzigen Punkten wie Augen-Glanzlichtern)
+  if (rx >= 3.2 && ink) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.min(1.7, Math.max(0.9, rx * 0.11));
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 /** Abgerundeter Balken mit seitlichem Lichtverlauf */
-export function capsule(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, r?: number) {
+export function capsule(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, r?: number, ink = true) {
   const g = ctx.createLinearGradient(x, 0, x + w, 0);
   g.addColorStop(0, hex(shade(color, 0.28)));
   g.addColorStop(0.4, hex(color));
@@ -61,16 +72,26 @@ export function capsule(ctx: Ctx, x: number, y: number, w: number, h: number, co
   ctx.fillStyle = g;
   rr(ctx, x, y, w, h, r ?? w / 2);
   ctx.fill();
+  if (ink) strokeInk(ctx, Math.min(1.6, Math.max(0.9, w * 0.12)));
 }
 
 /** Block mit vertikalem Verlauf (oben hell, unten dunkel) */
-export function block(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, r = 3) {
+export function block(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, r = 3, ink = true) {
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, hex(shade(color, 0.22)));
   g.addColorStop(1, hex(shade(color, -0.25)));
   ctx.fillStyle = g;
   rr(ctx, x, y, w, h, r);
   ctx.fill();
+  if (ink) strokeInk(ctx, Math.min(1.7, Math.max(0.9, Math.min(w, h) * 0.1)));
+}
+
+/** Zeichnet den zuletzt angelegten Pfad als dunklen Comic-Umriss */
+export function strokeInk(ctx: Ctx, lw = 1.5) {
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = lw;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
 }
 
 export function softShadow(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, alpha = 0.35) {
