@@ -21,6 +21,9 @@ interface GameSceneData {
   levelId: number;
 }
 
+/** Wird von main.ts gesendet, wenn das Spiel unterbrochen wird (z. B. Hochformat) */
+export const INTERRUPT_EVENT = 'office-escape-interrupt';
+
 const PLAYER_X = 235;
 const BOOST_MS = 4500;
 const BASE_DANGER = 0.12;
@@ -137,7 +140,17 @@ export class GameScene extends Phaser.Scene {
 
     this.audio.startMusic(this.levelId);
 
+    // App-Wechsel / Drehen ins Hochformat: automatisch pausieren, damit man
+    // nach der Rückkehr nicht mitten im Sprung weiterläuft.
+    const interrupt = () => {
+      if (!this.blocked()) this.togglePause();
+    };
+    this.game.events.on(Phaser.Core.Events.HIDDEN, interrupt);
+    this.game.events.on(INTERRUPT_EVENT, interrupt);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, interrupt);
+      this.game.events.off(INTERRUPT_EVENT, interrupt);
       this.swipe?.destroy();
       AudioSystem.stopMusic();
       this.bg?.destroy();

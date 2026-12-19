@@ -1,18 +1,20 @@
 # Office Escape 🏃‍♂️🚪
 
-Ein humorvoller 2D-Side-Scrolling-Runner: Drei Kollegen versuchen, lebend
-bis zur Ausgangstür des Büros zu kommen, während Kartons, Bürostühle,
-Kabel und gesprächige Mitarbeiter sie ständig aufhalten.
+Ein humorvoller 2D-Side-Scrolling-Runner im **Querformat**: Drei Kollegen
+versuchen, lebend bis zur Ausgangstür des Büros zu kommen, während Kartons,
+Bürostühle, Kabel und gesprächige Mitarbeiter sie aufhalten – und der Chef
+ihnen auf den Fersen ist.
 
 Gebaut mit **TypeScript + Phaser 3 + Vite**, mobile-first, komplett
 touch-gesteuert und als **installierbare PWA** vorbereitet (funktioniert
-auf dem iPhone-Homescreen ohne App Store).
+auf dem iPhone-Homescreen ohne App Store). Im Hochformat zeigt das Spiel
+einen Dreh-Hinweis und hält an.
 
 > **Hinweis zu den Charakteren:** Alle drei Charaktere ("Der Flitzer",
 > "Der Chef", "Der Gemütliche") sind vollständig frei erfundene
 > Cartoon-Figuren. Es wird kein Bildmaterial oder Gesicht realer Personen
-> verwendet. Die aktuellen Sprites sind bewusst einfache, prozedural
-> gezeichnete Platzhalter (siehe Abschnitt "Assets ersetzen").
+> verwendet. Alle Figuren und Requisiten werden prozedural per Canvas
+> gezeichnet (siehe Abschnitt "Charaktere und Grafik").
 
 ---
 
@@ -68,10 +70,11 @@ bei jedem Push auf `main` und veröffentlicht es über GitHub Pages.
 2. Teilen-Button → **"Zum Home-Bildschirm"**.
 3. Das Spiel läuft danach im Vollbild ohne Browserleiste.
 
-**Wichtig:** Bei jedem Update musst du die `CACHE_VERSION` in
-`public/sw.js` erhöhen (z. B. `v1` → `v2`), damit bereits installierte
-Home-Screen-Icons das Update erhalten – genau wie bei deinem
-Steuerrechner-Projekt.
+**Wichtig:** Bei jedem Update die `CACHE_VERSION` in `public/sw.js`
+erhöhen (z. B. `office-escape-v3` → `office-escape-v4`), damit bereits
+installierte Home-Screen-Icons das Update sicher erhalten – genau wie bei
+deinem Steuerrechner-Projekt. (Der Service Worker lädt online zuerst vom
+Netz und nutzt den Cache nur offline.)
 
 ## 6. Spätere Capacitor-Integration (iOS/Android App Store)
 
@@ -99,25 +102,27 @@ in eine native App verpackt werden kann:
 
 ```
 src/
+  main.ts           # Start, Querformat-Hinweis, Pause bei App-Wechsel, Service Worker
   game/
-    scenes/        # BootScene, MenuScene, CharacterSelectScene,
-                    # LevelSelectScene, SettingsScene, GameScene,
-                    # GameOverScene, VictoryScene
-    entities/       # Player.ts (Zustandsmaschine: run/jump/slide/hit/victory)
-    obstacles/      # ObstacleManager.ts (Object Pooling)
-    characters/     # SpriteFactory.ts (prozedurale Platzhalter-Sprites)
-    systems/        # SwipeInput, LevelRunner, ParallaxBackground,
-                    # SaveSystem, AudioSystem
+    view.ts         # Spielfeldgröße (W/H), Boden (GROUND_Y), Text-/Textur-Helfer
+    scenes/         # Boot, Menu, CharacterSelect, LevelSelect, Settings,
+                    # Game, GameOver, Victory
+    entities/       # Player.ts (Zustände: run/jump/slide/hit/victory), Boss.ts
+    characters/     # Rig.ts (Figuren aus einzeln animierten Körperteilen)
+    art/            # draw.ts (Zeichen-Helfer), obstacleArt.ts, propArt.ts
+    obstacles/      # ObstacleManager.ts (Pooling), Collectibles.ts (Münzen, Espresso)
+    systems/        # SwipeInput, LevelRunner, Background, Fx, SaveSystem, AudioSystem
   config/
-    characters.ts   # Zentrale Charakterdefinitionen
-    levels.ts       # Zentrale, datengetriebene Level-Konfiguration
+    characters.ts   # Charakter- und Rig-Definitionen (inkl. NPCs, Boss)
+    levels.ts       # Datengetriebene Level-Konfiguration
+    obstacles.ts    # Größe/Verhalten je Hindernistyp
     npcLines.ts     # Mitarbeiter-Sprüche
   ui/
-    Button.ts       # Wiederverwendbarer UI-Button
+    Button.ts, UiArt.ts   # wiederverwendbare Menü-Elemente
 public/
-  assets/characters/char1|char2|char3/  # Zielordner für finale Sprites
   sw.js             # Service Worker (PWA-Cache)
   manifest.webmanifest
+  assets/           # App-Icons
 .github/workflows/deploy.yml  # Build + GitHub Pages Deployment
 ```
 
@@ -155,43 +160,31 @@ Laufzeit und ist der einzige Code-Pfad für alle Level.
 
 ## 9. Neues Hindernis hinzufügen
 
-1. Öffne `src/config/levels.ts` und ergänze den `ObstacleType`-Union-Typ
-   um deinen neuen Typ, z. B. `'plant'`.
-2. Öffne `src/game/obstacles/ObstacleManager.ts` und ergänze einen
-   Eintrag in `OBSTACLE_VISUALS`:
+1. `src/config/levels.ts`: den `ObstacleType`-Union-Typ um den neuen Typ
+   ergänzen, z. B. `'plant'`.
+2. `src/config/obstacles.ts`: Eintrag in `OBSTACLE_VISUALS` anlegen:
    ```ts
-   plant: { width: 30, height: 46, color: 0x2e7d32, label: '🌿', requiredAction: 'jump', yOffset: 0 }
+   plant: { width: 30, height: 46, requiredAction: 'jump', yOffset: 0 }
    ```
-3. Trage den neuen Typ in `obstaclePool` der gewünschten Level in
-   `levels.ts` ein.
+3. `src/game/art/obstacleArt.ts`: eine Zeichenfunktion schreiben und in
+   `DRAWERS` unter dem Typ eintragen (ohne Eintrag gibt es keine Grafik).
+4. Den neuen Typ in `obstaclePool` der gewünschten Level in `levels.ts`
+   aufnehmen.
 
----
+## 10. Charaktere und Grafik
 
-## 10. Charakter-Assets ersetzen (Platzhalter → finale Sprites)
+Alle Figuren (Spieler, Mitarbeiter, Chef-Boss) sind **Rigs**: Kopf, Torso,
+Arme und Beine werden prozedural gezeichnet (`characters/Rig.ts`,
+Zeichen-Helfer in `art/draw.ts`) und jeden Frame per Code animiert
+(Laufzyklus, Sprung, Rutschen, Squash & Stretch).
 
-Aktuell werden alle Charakter-Sprites **prozedural per Canvas**
-gezeichnet (`src/game/characters/SpriteFactory.ts`), damit das Spiel
-sofort ohne externe Bilddateien lauffähig ist.
-
-Um sie später durch fertige Sprite-Sheets zu ersetzen:
-
-1. Lege PNG-Sprite-Sheets ab unter:
-   ```
-   public/assets/characters/char1/idle.png, run.png, jump.png, slide.png, hit.png, victory.png
-   public/assets/characters/char2/...
-   public/assets/characters/char3/...
-   ```
-2. Öffne `src/game/scenes/BootScene.ts` und ersetze den Aufruf von
-   `generateCharacterTextures(...)` durch reguläres Laden, z. B.:
-   ```ts
-   this.load.spritesheet('char_flitzer_run', 'assets/characters/char1/run.png', {
-     frameWidth: 64,
-     frameHeight: 80
-   });
-   ```
-3. Die Texture-Keys müssen dem Schema `char_<id>_<state>` folgen
-   (`<id>` ∈ `flitzer | chef | gemuetlicher`), damit `Player.ts` und die
-   Menüs unverändert weiterfunktionieren.
+- **Neuer Charakter:** `CharacterId` und den Eintrag in `CHARACTERS` in
+  `src/config/characters.ts` ergänzen (Farben, Frisur, Stats, `rig`).
+  Menüs und Spiel greifen ihn automatisch auf.
+- **Eigene Sprite-Sheets statt Rigs:** `Rig.ts` und seine Aufrufer in
+  `Player.ts`, `Boss.ts`, `ObstacleManager.ts` und den Menüszenen durch
+  reguläres Laden (`this.load.spritesheet(...)` in `BootScene.ts`)
+  ersetzen. Das ist ein größerer Umbau, kein Austausch einzelner Dateien.
 
 ## 11. Sound-Assets ersetzen
 
@@ -207,13 +200,18 @@ per WebAudio. Für finale Sounds:
 
 ## Steuerung
 
-- **Swipe nach oben** → Springen
-- **Swipe nach unten** → Rutschen/Ducken
-- **Tap** → Springen (Alternative)
+- **Tippen** (irgendwo auf den Bildschirm) → sofort Springen
+- **Nach unten wischen** → Rutschen
+- **Espresso einsammeln** → kurzer Boost, räumt Hindernisse aus dem Weg
+- **Pause-Knopf** oben rechts; das Spiel pausiert auch automatisch beim
+  App-Wechsel oder beim Drehen ins Hochformat
+- Desktop-Test: Leertaste/Pfeil hoch = Springen, Pfeil runter = Rutschen,
+  Esc = Pause
 
 ## Bekannte Vereinfachungen (bewusste Scope-Entscheidungen im Vertical Slice)
 
 - Kollisionsboxen sind einfache Rechtecke (kein Pixel-perfektes Masking) –
   bewusst großzügig für faires Gameplay.
 - NPC-Sprüche sind kosmetisch und unterbrechen den Spielfluss nicht.
-- Sound ist aktuell synthetisch (WebAudio), keine externen Audiodateien.
+- Sound und Musik sind synthetisch (WebAudio), keine externen Audiodateien.
+- Grafiken sind prozedural gezeichnet, keine externen Bilddateien.

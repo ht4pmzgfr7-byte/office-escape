@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { createGameConfig } from './game/GameConfig';
 import { AudioSystem } from './game/systems/AudioSystem';
+import { INTERRUPT_EVENT } from './game/scenes/GameScene';
 
 // Fehler sichtbar machen (hilft beim Testen auf dem iPhone ohne Entwicklerkonsole)
 function showError(msg: string) {
@@ -23,6 +24,7 @@ const isPortrait = () => window.innerHeight > window.innerWidth;
 
 function applyOrientation() {
   if (isPortrait()) {
+    game.events.emit(INTERRUPT_EVENT);
     game.loop.sleep();
   } else {
     game.loop.wake();
