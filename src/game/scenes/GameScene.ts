@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SCENES } from './SceneKeys';
 import { getLevel, LevelDefinition } from '../../config/levels';
+import { MOVE_EXTRA_SPEED } from '../../config/obstacles';
 import { CHARACTERS, CharacterDefinition } from '../../config/characters';
 import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
@@ -8,13 +9,16 @@ import { SwipeInput } from '../systems/SwipeInput';
 import { LevelRunner } from '../systems/LevelRunner';
 import { OfficeBackground } from '../systems/Background';
 import { Fx } from '../systems/Fx';
+import { Lighting } from '../systems/Lighting';
+import { fadeIn, go } from '../../ui/transition';
 import { ObstacleManager, ActiveObstacle } from '../obstacles/ObstacleManager';
 import { Collectibles, Item } from '../obstacles/Collectibles';
 import { Player } from '../entities/Player';
 import { Boss } from '../entities/Boss';
 import { randomNpcLine } from '../../config/npcLines';
 import { makeButton } from '../../ui/Button';
-import { GROUND_Y, H, W, makeTex, pic, setupCamera, txt, FONT_BOLD } from '../view';
+import { glassPanel } from '../../ui/UiArt';
+import { GROUND_Y, H, W, makeTex, marginL, marginR, pic, setupCamera, txt, FONT_BOLD } from '../view';
 import { rr } from '../art/draw';
 
 interface GameSceneData {
@@ -27,6 +31,16 @@ export const INTERRUPT_EVENT = 'office-escape-interrupt';
 const PLAYER_X = 235;
 const BOOST_MS = 4500;
 const BASE_DANGER = 0.12;
+
+/** Lichtfarbe je Level-Thema (Sonne durch die Fenster, Lampen, ...) */
+const LIGHT_TINT: Record<string, number> = {
+  office_basic: 0xffe6b0,
+  office_furniture: 0xfff0c0,
+  breakroom: 0xffc98a,
+  meeting_room: 0xd9ccff,
+  openspace: 0xcff1ff,
+  chaos: 0xffa67a
+};
 
 export class GameScene extends Phaser.Scene {
   private levelId = 1;
@@ -80,6 +94,7 @@ export class GameScene extends Phaser.Scene {
   private door?: Phaser.GameObjects.Container;
   private doorImg?: Phaser.GameObjects.Image;
   private lastSteps = 0;
+  private lighting?: Lighting;
 
   constructor() {
     super(SCENES.GAME);
@@ -112,15 +127,20 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    fadeIn(this, 220);
     this.def = getLevel(this.levelId);
     this.charDef = CHARACTERS[SaveSystem.getSelectedCharacter()];
 
     this.audio = new AudioSystem(this);
     this.bg = new OfficeBackground(this, this.def.background);
     this.obstacles = new ObstacleManager(this, GROUND_Y);
-    this.items = new Collectibles(this);
+    this.items = new Collectibles(this, GROUND_Y);
     this.fx = new Fx(this);
-    this.runner = new LevelRunner(this.def, this.obstacles, this.items, W + 80, GROUND_Y);
+    this.runner = new LevelRunner(this.def, this.obstacles, this.items, W + 80, GROUND_Y, {
+      playerX: PLAYER_X,
+      jumpMult: this.charDef.stats.jumpMultiplier,
+      speedMult: this.charDef.stats.speedMultiplier
+    });
     this.worldSpeed = this.runner.baseSpeed * 0.5;
 
     this.player = new Player(this, PLAYER_X, GROUND_Y, this.charDef);
@@ -132,6 +152,7 @@ export class GameScene extends Phaser.Scene {
     this.aura.setScale(2.4);
     this.aura.setVisible(false);
 
+    this.lighting = new Lighting(this, LIGHT_TINT[this.def.background] ?? 0xffe6b0, 50);
     this.setupVignettes();
     this.setupCallbacks();
     this.setupInput();
@@ -154,6 +175,8 @@ export class GameScene extends Phaser.Scene {
       this.swipe?.destroy();
       AudioSystem.stopMusic();
       this.bg?.destroy();
+      this.lighting?.destroy();
+      this.lighting = undefined;
     });
   }
 
@@ -225,10 +248,19 @@ export class GameScene extends Phaser.Scene {
 
   private buildHud() {
     // Oben links: Münzen
-    const pill = this.add.rectangle(18, 18, 104, 32, 0x000000, 0.38).setOrigin(0, 0).setDepth(100);
-    void pill;
-    pic(this, 36, 34, 'it_coin').setDepth(101);
-    this.coinText = txt(this, 54, 34, '0', 20, '#ffe27a').setOrigin(0, 0.5).setDepth(101);
+    const mL = marginL();
+    makeTex(this, 'hud_pill', 124, 40, c => {
+      c.fillStyle = 'rgba(8,10,32,0.5)';
+      rr(c, 0, 0, 124, 40, 20);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.2)';
+      c.lineWidth = 1.5;
+      rr(c, 0.75, 0.75, 122.5, 38.5, 19.25);
+      c.stroke();
+    });
+    pic(this, mL, 16, 'hud_pill', 0, 0).setDepth(100);
+    pic(this, mL + 22, 36, 'it_coin').setDepth(101);
+    this.coinText = txt(this, mL + 44, 36, '0', 22, '#ffe27a', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(101);
 
     // Oben Mitte: Score + Multiplikator
     this.scoreText = txt(this, W / 2, 20, '0', 34, '#ffffff', {
@@ -245,8 +277,17 @@ export class GameScene extends Phaser.Scene {
     // Fortschritt zum Ausgang (unten mittig)
     const barW = 360;
     const by = H - 18;
-    this.add.rectangle(W / 2, by, barW, 8, 0x000000, 0.4).setDepth(100);
-    this.barFill = this.add.rectangle(W / 2 - barW / 2, by, 4, 8, 0xffd23f, 1).setOrigin(0, 0.5).setDepth(101);
+    makeTex(this, 'hud_bar', barW + 16, 18, c => {
+      c.fillStyle = 'rgba(8,10,32,0.55)';
+      rr(c, 0, 0, barW + 16, 18, 9);
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.2)';
+      c.lineWidth = 1.5;
+      rr(c, 0.75, 0.75, barW + 14.5, 16.5, 8.25);
+      c.stroke();
+    });
+    pic(this, W / 2, by, 'hud_bar').setDepth(100);
+    this.barFill = this.add.rectangle(W / 2 - barW / 2, by, 4, 7, 0xffd23f, 1).setOrigin(0, 0.5).setDepth(101);
     const exit = pic(this, W / 2 + barW / 2 + 16, by - 4, 'p_door');
     exit.setScale(0.15);
     exit.setDepth(101);
@@ -269,7 +310,7 @@ export class GameScene extends Phaser.Scene {
       rr(c, 24.5, 12, 5.5, 20, 2);
       c.fill();
     });
-    const pb = pic(this, W - 40, 40, 'ui_pause');
+    const pb = pic(this, W - marginR() - 22, 40, 'ui_pause');
     pb.setDepth(102);
     // größere Touchfläche (Koordinaten in Textur-Pixeln)
     pb.setInteractive(new Phaser.Geom.Rectangle(-30, -30, 148, 148), Phaser.Geom.Rectangle.Contains);
@@ -323,21 +364,22 @@ export class GameScene extends Phaser.Scene {
 
   private showPauseOverlay() {
     const cont = this.add.container(0, 0).setDepth(200);
-    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65);
+    const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x050716, 0.62);
     dim.setInteractive(); // fängt Touches ab
-    const title = txt(this, W / 2, H * 0.2, 'PAUSE', 50, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 8 }).setOrigin(0.5);
-    cont.add([dim, title]);
-    cont.add(makeButton(this, W / 2, H * 0.42, 'WEITERSPIELEN', () => this.togglePause(), { width: 320, color: 0x2fa84f }));
+    const panel = glassPanel(this, W / 2, H / 2, 400, 360, 0x10143a, 0.62);
+    const title = txt(this, W / 2, H / 2 - 134, 'PAUSE', 48, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 8 }).setOrigin(0.5);
+    cont.add([dim, panel, title]);
+    cont.add(makeButton(this, W / 2, H / 2 - 54, 'WEITERSPIELEN', () => this.togglePause(), { width: 320, color: 0x2fa84f }));
     cont.add(
-      makeButton(this, W / 2, H * 0.58, 'NEUSTART', () => {
+      makeButton(this, W / 2, H / 2 + 24, 'NEUSTART', () => {
         AudioSystem.stopMusic();
-        this.scene.restart({ levelId: this.levelId });
+        go(this, SCENES.GAME, { levelId: this.levelId });
       }, { width: 320 })
     );
     cont.add(
-      makeButton(this, W / 2, H * 0.74, 'HAUPTMENÜ', () => {
+      makeButton(this, W / 2, H / 2 + 102, 'HAUPTMENÜ', () => {
         AudioSystem.stopMusic();
-        this.scene.start(SCENES.MENU);
+        go(this, SCENES.MENU);
       }, { width: 320, color: 0x555b73 })
     );
     this.pauseOverlay = cont;
@@ -377,6 +419,7 @@ export class GameScene extends Phaser.Scene {
 
     this.runner.update(dt, speed);
     this.bg.update(dt, speed);
+    this.lighting?.update(dt, speed);
 
     this.player.cadence = Phaser.Math.Clamp(speed / 330, 0.8, 1.7);
     this.player.update(dt);
@@ -385,7 +428,7 @@ export class GameScene extends Phaser.Scene {
     // Bewegung
     for (const o of this.obstacles.getActive()) {
       o.container.x -= dx;
-      if (o.visual.moves) o.container.x -= dx * 0.4;
+      if (o.visual.moves) o.container.x -= dx * MOVE_EXTRA_SPEED;
     }
     this.obstacles.cullOffscreen(-140);
     if (this.door) this.door.x -= dx;
@@ -669,14 +712,14 @@ export class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(1300, () => {
       this.audio.play('level_complete');
-      this.scene.start(SCENES.VICTORY, {
+      go(this, SCENES.VICTORY, {
         levelId: this.levelId,
         timeMs: this.elapsedMs,
         score: finalScore,
         coins: this.coins,
         stars,
         isBest
-      });
+      }, 220);
     });
   }
 }

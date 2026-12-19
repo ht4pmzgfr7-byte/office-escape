@@ -118,3 +118,36 @@ export function cardTexture(scene: Phaser.Scene, w: number, h: number, fill: num
   });
   return key;
 }
+
+/** Halbtransparente "Glas"-Karte (für Ergebnis- und Info-Felder) */
+export function glassPanel(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tint = 0x000000,
+  alpha = 0.34
+): Phaser.GameObjects.Image {
+  const key = `glass_${w}_${h}_${tint.toString(16)}_${Math.round(alpha * 100)}`;
+  makeTex(scene, key, w + 16, h + 16, c => {
+    c.fillStyle = 'rgba(0,0,0,0.28)';
+    rr(c, 8, 12, w, h, 22);
+    c.fill();
+    c.fillStyle = `rgba(${(tint >> 16) & 255},${(tint >> 8) & 255},${tint & 255},${alpha})`;
+    rr(c, 8, 8, w, h, 22);
+    c.fill();
+    const g = c.createLinearGradient(0, 8, 0, 8 + h);
+    g.addColorStop(0, 'rgba(255,255,255,0.16)');
+    g.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+    g.addColorStop(1, 'rgba(255,255,255,0.07)');
+    c.fillStyle = g;
+    rr(c, 8, 8, w, h, 22);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.22)';
+    c.lineWidth = 1.5;
+    rr(c, 8.75, 8.75, w - 1.5, h - 1.5, 21);
+    c.stroke();
+  });
+  return pic(scene, x, y, key);
+}

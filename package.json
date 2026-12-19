@@ -1,6 +1,6 @@
 {
   "name": "office-escape",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Office Escape - a humorous 2D side-scrolling runner built with Phaser 3, TypeScript and Vite",
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
     "vite": "^5.4.0"
   },
   "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "phaser": "^3.80.1"
   }
 }

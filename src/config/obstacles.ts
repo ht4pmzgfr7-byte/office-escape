@@ -17,6 +17,9 @@ export interface ObstacleVisual {
   npc?: 'stand' | 'desk';
 }
 
+/** Bewegliche Hindernisse sind um diesen Anteil schneller als die Welt */
+export const MOVE_EXTRA_SPEED = 0.4;
+
 // Größe/Verhalten je Hindernistyp. Balancing an einer Stelle.
 export const OBSTACLE_VISUALS: Record<ObstacleType, ObstacleVisual> = {
   box:           { width: 44, height: 44, requiredAction: 'jump', yOffset: 0 },

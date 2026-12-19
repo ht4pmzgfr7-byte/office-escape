@@ -3,6 +3,7 @@ import { WORKER_RIGS } from '../../config/characters';
 import { Rig, ensureRigTextures } from '../characters/Rig';
 import { ensurePropTextures, ensureThemeTextures, FLOOR_TILE_W, FLOOR_Y, TILE_W } from '../art/propArt';
 import { K, W, pic } from '../view';
+import { ensureLightTextures } from './Lighting';
 
 const snap = (v: number) => Math.round(v * K) / K;
 
@@ -77,10 +78,13 @@ export class OfficeBackground {
   private layers: ScrollLayer[] = [];
   private props: Prop[] = [];
   private lamps: Phaser.GameObjects.Image[] = [];
+  private lampGlows: { halo: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image }[] = [];
+  private lampSpan = 1260;
   private lampFactor = 1.12;
   private weights: Partial<Record<PropKind, number>>;
   private papers: { img: Phaser.GameObjects.Image; vx: number; ph: number }[] = [];
   private clock = 0;
+  private sheen?: Phaser.GameObjects.Image;
 
   constructor(scene: Phaser.Scene, themeKey: string) {
     this.scene = scene;
@@ -88,12 +92,20 @@ export class OfficeBackground {
     this.weights = WEIGHTS[themeKey] ?? WEIGHTS.default;
 
     ensurePropTextures(scene);
+    ensureLightTextures(scene);
     ensureThemeTextures(scene, themeKey);
     WORKER_RIGS.forEach(s => ensureRigTextures(scene, s));
 
     const p = `th_${themeKey}_`;
     this.layers.push(new ScrollLayer(scene, [`${p}wallA`, `${p}wallB`, `${p}wallC`, `${p}wallB`], TILE_W, 0, 0.12, 0));
     this.layers.push(new ScrollLayer(scene, [`${p}floor`], FLOOR_TILE_W, FLOOR_Y, 1, 1));
+
+    // Glanz auf dem Boden (additiv, unter den Möbeln)
+    const sheen = pic(scene, W / 2, FLOOR_Y, 'lt_floor', 0.5, 0);
+    sheen.setDisplaySize(W, 140);
+    sheen.setBlendMode(Phaser.BlendModes.ADD);
+    sheen.setDepth(1.5);
+    this.sheen = sheen;
 
     // Props vorab auffüllen
     let x = 70;
@@ -102,11 +114,26 @@ export class OfficeBackground {
       x += prop.halfW * 2 + 40 + Math.random() * 90;
     }
 
-    // Hängelampen (Vordergrund)
-    for (let i = 0; i < 3; i++) {
-      const l = pic(scene, 120 + i * 420, 0, 'p_lamp', 0.5, 0);
+    // Hängelampen (Vordergrund) mit Lichthof an der Birne und Lichtfleck auf dem Boden
+    const lampCount = Math.ceil((W + 240) / 420) + 1;
+    this.lampSpan = lampCount * 420;
+    for (let i = 0; i < lampCount; i++) {
+      const lx = 120 + i * 420;
+      const l = pic(scene, lx, 0, 'p_lamp', 0.5, 0);
       l.setDepth(45);
       this.lamps.push(l);
+      const halo = pic(scene, lx, 68, 'p_glow');
+      halo.setBlendMode(Phaser.BlendModes.ADD);
+      halo.setTint(0xfff0b8);
+      halo.setAlpha(0.34);
+      halo.setScale(2.1);
+      halo.setDepth(46);
+      const pool = pic(scene, lx, FLOOR_Y + 62, 'lt_pool');
+      pool.setBlendMode(Phaser.BlendModes.ADD);
+      pool.setAlpha(0.22);
+      pool.setScale(1.5, 1.2);
+      pool.setDepth(1.6);
+      this.lampGlows.push({ halo, pool });
     }
 
     // Chaos-Level: fliegende Papiere
@@ -255,10 +282,14 @@ export class OfficeBackground {
     }
 
     // Lampen
-    this.lamps.forEach(l => {
+    this.lamps.forEach((l, i) => {
       l.x -= dx * this.lampFactor;
-      if (l.x < -80) l.x += 3 * 420;
+      if (l.x < -160) l.x += this.lampSpan;
       l.x = snap(l.x);
+      const g = this.lampGlows[i];
+      g.halo.x = l.x;
+      g.pool.x = l.x;
+      g.halo.setAlpha(0.3 + 0.04 * Math.sin(this.clock * 0.004 + i * 1.7));
     });
 
     // Papiere
@@ -284,6 +315,12 @@ export class OfficeBackground {
     });
     this.props = [];
     this.lamps.forEach(l => l.destroy());
+    this.lampGlows.forEach(g => {
+      g.halo.destroy();
+      g.pool.destroy();
+    });
+    this.lampGlows = [];
+    this.sheen?.destroy();
     this.papers.forEach(p => p.img.destroy());
   }
 }

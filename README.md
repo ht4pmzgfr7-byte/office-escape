@@ -95,6 +95,10 @@ in eine native App verpackt werden kann:
   ```
 - Danach in Xcode/Android Studio öffnen und wie eine normale native App
   bauen/signieren/veröffentlichen.
+- Für den App Store brauchst du zusätzlich ein Apple-Developer-Konto
+  (99 $/Jahr). Das 1024×1024-Icon liegt schon unter `store/icon-1024.png`,
+  die Schriften sind lokal gebündelt (SIL OFL) und das Spiel braucht
+  keine Internetverbindung.
 
 ---
 
@@ -104,25 +108,30 @@ in eine native App verpackt werden kann:
 src/
   main.ts           # Start, Querformat-Hinweis, Pause bei App-Wechsel, Service Worker
   game/
-    view.ts         # Spielfeldgröße (W/H), Boden (GROUND_Y), Text-/Textur-Helfer
+    view.ts         # Spielfeld (H fix, W passt sich dem Seitenverhältnis an), Safe-Area (SAFE),
+                    # Boden (GROUND_Y), Text-/Textur-Helfer
     scenes/         # Boot, Menu, CharacterSelect, LevelSelect, Settings,
                     # Game, GameOver, Victory
     entities/       # Player.ts (Zustände: run/jump/slide/hit/victory), Boss.ts
     characters/     # Rig.ts (Figuren aus einzeln animierten Körperteilen)
     art/            # draw.ts (Zeichen-Helfer), obstacleArt.ts, propArt.ts
     obstacles/      # ObstacleManager.ts (Pooling), Collectibles.ts (Münzen, Espresso)
-    systems/        # SwipeInput, LevelRunner, Background, Fx, SaveSystem, AudioSystem
+    systems/        # SwipeInput, LevelRunner, Background, Lighting, Fx, SaveSystem, AudioSystem,
+                    # jumpPath.ts (Sprungphysik – einzige Quelle, auch für die Münzbögen)
   config/
     characters.ts   # Charakter- und Rig-Definitionen (inkl. NPCs, Boss)
     levels.ts       # Datengetriebene Level-Konfiguration
     obstacles.ts    # Größe/Verhalten je Hindernistyp
     npcLines.ts     # Mitarbeiter-Sprüche
   ui/
-    Button.ts, UiArt.ts   # wiederverwendbare Menü-Elemente
+    Button.ts, UiArt.ts, Toggle.ts   # wiederverwendbare Menü-Elemente
+    transition.ts         # Ein-/Ausblenden zwischen Szenen
 public/
   sw.js             # Service Worker (PWA-Cache)
   manifest.webmanifest
-  assets/           # App-Icons
+  assets/           # App-Icons, Apple-Startbilder (splash/), Favicon
+store/
+  icon-1024.png     # App-Store-Icon (wird nicht mit ausgeliefert)
 .github/workflows/deploy.yml  # Build + GitHub Pages Deployment
 ```
 
@@ -185,6 +194,17 @@ Zeichen-Helfer in `art/draw.ts`) und jeden Frame per Code animiert
   `Player.ts`, `Boss.ts`, `ObstacleManager.ts` und den Menüszenen durch
   reguläres Laden (`this.load.spritesheet(...)` in `BootScene.ts`)
   ersetzen. Das ist ein größerer Umbau, kein Austausch einzelner Dateien.
+
+**Sprung und Münzen:** Die Sprungphysik steht ausschließlich in
+`systems/jumpPath.ts`. `Player.ts` fliegt damit, und `LevelRunner.ts`
+legt die Münzbögen exakt auf diese Flugbahn (abhängig von Tempo und
+Sprungkraft der Figur). Wer Sprungwerte ändert, ändert sie nur dort –
+die Münzen passen sich automatisch an.
+
+**Licht und Schrift:** `systems/Lighting.ts` legt additive Lichtstrahlen
+und Staub über die Szene (nur Sprites, kein Post-Processing, damit es auch
+auf älteren iPhones flüssig läuft). Schriften: Lilita One (Titel) und
+Fredoka (Text), lokal über `@fontsource` eingebunden.
 
 ## 11. Sound-Assets ersetzen
 

@@ -6,7 +6,8 @@ import { AudioSystem } from '../systems/AudioSystem';
 import { Rig } from '../characters/Rig';
 import { makeButton } from '../../ui/Button';
 import { backdrop, cardTexture } from '../../ui/UiArt';
-import { FONT_BOLD, H, W, pic, setupCamera, txt } from '../view';
+import { fadeIn, go } from '../../ui/transition';
+import { FONT_BOLD, H, SAFE, W, marginL, pic, setupCamera, txt } from '../view';
 
 interface SceneData {
   pickOnly?: boolean;
@@ -20,7 +21,7 @@ interface Card {
 }
 
 const CW = 232;
-const CH = 330;
+const CH = 300;
 
 export class CharacterSelectScene extends Phaser.Scene {
   private audio!: AudioSystem;
@@ -39,26 +40,27 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    fadeIn(this);
     this.audio = new AudioSystem(this);
     this.selected = SaveSystem.getSelectedCharacter();
     backdrop(this, 0x2b2f6b, 0x12122a);
 
-    txt(this, W / 2, 38, 'CHARAKTER WÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 7 }).setOrigin(0.5);
+    txt(this, W / 2, 34, 'CHARAKTER WÄHLEN', 38, '#ffd23f', { fontFamily: FONT_BOLD, stroke: '#1a1a2e', strokeThickness: 7 }).setOrigin(0.5);
 
     CHARACTER_ORDER.forEach((id, i) => {
-      this.cards.push(this.buildCard(id, W / 2 + (i - 1) * 262, H * 0.55));
+      this.cards.push(this.buildCard(id, W / 2 + (i - 1) * 262, 216));
     });
     this.refresh();
 
-    makeButton(this, W / 2, H - 38, this.pickOnly ? 'ÜBERNEHMEN' : 'WEITER', () => {
+    makeButton(this, W / 2, H - Math.max(40, SAFE.b + 36), this.pickOnly ? 'ÜBERNEHMEN' : 'WEITER', () => {
       this.audio.play('button_click');
       SaveSystem.setSelectedCharacter(this.selected);
-      if (this.pickOnly) this.scene.start(SCENES.MENU);
-      else this.scene.start(SCENES.LEVEL_SELECT);
+      if (this.pickOnly) go(this, SCENES.MENU);
+      else go(this, SCENES.LEVEL_SELECT);
     }, { width: 300, height: 56, color: 0x2fa84f });
 
-    makeButton(this, 64, 38, '‹', () => {
-      this.scene.start(SCENES.MENU);
+    makeButton(this, marginL(14) + 32, 34, '‹', () => {
+      go(this, SCENES.MENU);
     }, { width: 64, height: 50, color: 0x555b73, fontSize: 34 });
   }
 
@@ -69,14 +71,14 @@ export class CharacterSelectScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     cont.add(bg);
 
-    const floor = this.add.ellipse(0, 62, 120, 16, 0x000000, 0.35);
+    const floor = this.add.ellipse(0, 44, 120, 16, 0x000000, 0.35);
     cont.add(floor);
-    const rig = new Rig(this, { ...def.rig, scale: def.rig.scale * 1.3 }, 0, 62);
+    const rig = new Rig(this, { ...def.rig, scale: def.rig.scale * 1.3 }, 0, 44);
     cont.add(rig.root);
 
     cont.add(txt(this, 0, -CH / 2 + 24, def.name, 22, '#ffffff').setOrigin(0.5));
     cont.add(
-      txt(this, 0, 82, def.tagline, 13, '#b8bcd8', { align: 'center', wordWrap: { width: CW - 24 } }).setOrigin(0.5, 0)
+      txt(this, 0, 62, def.tagline, 13, '#b8bcd8', { align: 'center', wordWrap: { width: CW - 24 } }).setOrigin(0.5, 0)
     );
 
     // Werte-Balken
@@ -85,8 +87,8 @@ export class CharacterSelectScene extends Phaser.Scene {
       cont.add(this.add.rectangle(-10, yy, 110, 8, 0x000000, 0.4).setOrigin(0, 0.5));
       cont.add(this.add.rectangle(-10, yy, 110 * Phaser.Math.Clamp(v, 0.1, 1), 8, def.primaryColor, 1).setOrigin(0, 0.5));
     };
-    stat('TEMPO', (def.stats.speedMultiplier - 0.85) / 0.3, 124);
-    stat('SPRUNG', (def.stats.jumpMultiplier - 0.92) / 0.2, 146);
+    stat('TEMPO', (def.stats.speedMultiplier - 0.85) / 0.3, 108);
+    stat('SPRUNG', (def.stats.jumpMultiplier - 0.92) / 0.2, 130);
 
     bg.on('pointerup', () => {
       this.audio.play('character_select');

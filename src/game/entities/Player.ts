@@ -2,14 +2,19 @@ import Phaser from 'phaser';
 import { CharacterDefinition } from '../../config/characters';
 import { Rig, RigMode } from '../characters/Rig';
 import { pic } from '../view';
+import {
+  JUMP_GRAVITY_DOWN as GRAVITY_DOWN,
+  JUMP_GRAVITY_UP as GRAVITY_UP,
+  JUMP_VELOCITY,
+  PLAYER_CENTER_RUN,
+  PLAYER_CENTER_SLIDE
+} from '../systems/jumpPath';
 
 export type PlayerState = 'run' | 'jump' | 'slide' | 'hit' | 'victory';
 
 // Sprung-Feeling: schneller Aufstieg, noch schnellerer Fall (snappy, wie bei
 // Geometry Dash / Subway Surfers), dazu Eingabe-Puffer und Squash & Stretch.
-const GRAVITY_UP = 2300;
-const GRAVITY_DOWN = 3400;
-const JUMP_VELOCITY = 790;
+// Die Physikwerte stehen in systems/jumpPath.ts (auch für die Münzbögen).
 const SLIDE_MS = 640;
 const BUFFER_MS = 150;
 const HIT_MS = 420;
@@ -218,8 +223,8 @@ export class Player {
 
   /** Brust-/Mittelpunkt (für Münzen-Einsammeln) */
   getCenter(): { x: number; y: number } {
-    if (this.state === 'slide') return { x: this.x, y: this.y - 14 };
-    return { x: this.x, y: this.y - 34 };
+    if (this.state === 'slide') return { x: this.x, y: this.y - PLAYER_CENTER_SLIDE };
+    return { x: this.x, y: this.y - PLAYER_CENTER_RUN };
   }
 
   destroy() {

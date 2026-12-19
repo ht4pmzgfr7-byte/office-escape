@@ -6,14 +6,17 @@ import { SaveSystem } from '../systems/SaveSystem';
 import { AudioSystem } from '../systems/AudioSystem';
 import { OfficeBackground } from '../systems/Background';
 import { Rig } from '../characters/Rig';
+import { Lighting } from '../systems/Lighting';
 import { makeButton } from '../../ui/Button';
-import { GROUND_Y, H, W, FONT_BOLD, pic, setupCamera, txt } from '../view';
+import { fadeIn, go } from '../../ui/transition';
+import { GROUND_Y, H, W, FONT_BOLD, marginL, marginR, pic, setupCamera, txt } from '../view';
 
 export class MenuScene extends Phaser.Scene {
   private audio!: AudioSystem;
   private bg!: OfficeBackground;
   private hero!: Rig;
   private boss!: Rig;
+  private lighting!: Lighting;
 
   constructor() {
     super(SCENES.MENU);
@@ -21,8 +24,10 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
+    fadeIn(this, 320);
     this.audio = new AudioSystem(this);
     this.bg = new OfficeBackground(this, 'office_basic');
+    this.lighting = new Lighting(this, 0xffe6b0, 50);
 
     // Held läuft, Boss jagt
     const def = CHARACTERS[SaveSystem.getSelectedCharacter()];
@@ -37,11 +42,15 @@ export class MenuScene extends Phaser.Scene {
 
     pic(this, W / 2, H / 2, 'vig_dark').setDepth(60);
 
-    // Dunkles Panel rechts für die Buttons
-    this.add.rectangle(W - 200, H / 2, 400, H, 0x0b0b1e, 0.55).setDepth(70);
+    // Buttons rechts, hinter dem Notch-Bereich; dunkles Panel dahinter bis zum Rand
+    const bx = W - marginR(22) - 165;
+    const panelL = bx - 205;
+    this.add.rectangle((panelL + W) / 2, H / 2, W - panelL, H, 0x0b0b1e, 0.58).setDepth(70);
+    this.add.rectangle(panelL, H / 2, 2, H, 0xffffff, 0.14).setDepth(71);
+    const L = marginL(28) - 28; // Versatz links (Notch)
 
     // Logo
-    const logo1 = txt(this, 28, 36, 'OFFICE', 84, '#ffd23f', {
+    const logo1 = txt(this, 28 + L, 36, 'OFFICE', 84, '#ffd23f', {
       fontFamily: FONT_BOLD,
       stroke: '#1a1a2e',
       strokeThickness: 12,
@@ -49,7 +58,7 @@ export class MenuScene extends Phaser.Scene {
     })
       .setOrigin(0, 0)
       .setDepth(80);
-    const logo2 = txt(this, 34, 118, 'ESCAPE', 84, '#ffffff', {
+    const logo2 = txt(this, 34 + L, 118, 'ESCAPE', 84, '#ffffff', {
       fontFamily: FONT_BOLD,
       stroke: '#c0392b',
       strokeThickness: 12,
@@ -60,18 +69,17 @@ export class MenuScene extends Phaser.Scene {
     logo1.setAngle(-3);
     logo2.setAngle(-3);
     this.tweens.add({ targets: [logo1, logo2], scale: 1.03, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    txt(this, 40, 214, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
+    txt(this, 40 + L, 214, 'Nur noch bis zur Tür …', 22, '#ffffff', { stroke: '#1a1a2e', strokeThickness: 5 })
       .setOrigin(0, 0)
       .setDepth(80);
 
     // Münzen
-    pic(this, 46, H - 34, 'it_coin').setDepth(81);
-    txt(this, 66, H - 34, String(SaveSystem.getTotalCoins()), 20, '#ffe27a', { stroke: '#1a1a2e', strokeThickness: 4 })
+    pic(this, 46 + L, H - 34, 'it_coin').setDepth(81);
+    txt(this, 66 + L, H - 34, String(SaveSystem.getTotalCoins()), 20, '#ffe27a', { stroke: '#1a1a2e', strokeThickness: 4 })
       .setOrigin(0, 0.5)
       .setDepth(81);
 
     // Buttons
-    const bx = W - 200;
     const next = SaveSystem.getNextLevel(LEVELS.length);
     const play = makeButton(
       this,
@@ -80,7 +88,7 @@ export class MenuScene extends Phaser.Scene {
       `SPIELEN  ·  LEVEL ${next}`,
       () => {
         this.audio.play('button_click');
-        this.scene.start(SCENES.GAME, { levelId: next });
+        go(this, SCENES.GAME, { levelId: next });
       },
       { width: 330, height: 76, color: 0xff9f1c, fontSize: 25 }
     );
@@ -89,31 +97,33 @@ export class MenuScene extends Phaser.Scene {
 
     makeButton(this, bx, 245, 'LEVEL AUSWÄHLEN', () => {
       this.audio.play('button_click');
-      this.scene.start(SCENES.LEVEL_SELECT);
+      go(this, SCENES.LEVEL_SELECT);
     }, { width: 330, height: 56 }).setDepth(90);
 
     makeButton(this, bx, 320, 'CHARAKTER', () => {
       this.audio.play('button_click');
-      this.scene.start(SCENES.CHARACTER_SELECT, { pickOnly: true });
+      go(this, SCENES.CHARACTER_SELECT, { pickOnly: true });
     }, { width: 330, height: 56, color: 0x8e5bd9 }).setDepth(90);
 
     makeButton(this, bx, 395, 'EINSTELLUNGEN', () => {
       this.audio.play('button_click');
-      this.scene.start(SCENES.SETTINGS);
+      go(this, SCENES.SETTINGS);
     }, { width: 330, height: 50, color: 0x555b73, fontSize: 18 }).setDepth(90);
 
-    txt(this, W - 12, H - 10, 'Fiktives Büro · Fiktive Charaktere', 11, '#9a9ab8').setOrigin(1, 1).setDepth(90);
+    txt(this, W - marginR(12), H - 10, 'Fiktives Büro · Fiktive Charaktere', 11, '#9a9ab8').setOrigin(1, 1).setDepth(90);
 
     this.audio.startMusic(1);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       AudioSystem.stopMusic();
       this.bg.destroy();
+      this.lighting.destroy();
     });
   }
 
   update(_t: number, delta: number) {
     const dt = Math.min(delta, 50);
     this.bg.update(dt, 150);
+    this.lighting.update(dt, 150);
     this.hero.update(dt, 'run', 0, 0.95);
     this.boss.update(dt, 'chase', 0, 0.7);
   }

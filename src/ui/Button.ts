@@ -24,27 +24,48 @@ export function makeButton(
   const color = opts.color ?? 0x2f6fed;
   const key = `btn_${w}_${h}_${color.toString(16)}`;
 
-  makeTex(scene, key, w, h + 6, c => {
-    c.fillStyle = 'rgba(0,0,0,0.38)';
-    rr(c, 0, 6, w, h, h * 0.3);
+  makeTex(scene, key, w, h + 8, c => {
+    const r = h * 0.3;
+    // weicher Schlagschatten
+    c.fillStyle = 'rgba(0,0,0,0.20)';
+    rr(c, 0, 9, w, h - 1, r);
     c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.32)';
+    rr(c, 1, 6, w - 2, h - 1, r);
+    c.fill();
+    // dunkler Rand = Dicke des Buttons
+    c.fillStyle = hex(shade(color, -0.5));
+    rr(c, 0, 0, w, h, r);
+    c.fill();
+    // Körper mit Verlauf
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, hex(shade(color, 0.28)));
-    g.addColorStop(1, hex(shade(color, -0.2)));
+    g.addColorStop(0, hex(shade(color, 0.34)));
+    g.addColorStop(0.55, hex(shade(color, 0.02)));
+    g.addColorStop(1, hex(shade(color, -0.24)));
     c.fillStyle = g;
-    rr(c, 0, 0, w, h, h * 0.3);
+    rr(c, 2, 2, w - 4, h - 5, r - 1);
     c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.20)';
-    rr(c, 3, 3, w - 6, h * 0.42, h * 0.26);
+    // Glanz oben
+    const gl = c.createLinearGradient(0, 3, 0, 3 + h * 0.46);
+    gl.addColorStop(0, 'rgba(255,255,255,0.42)');
+    gl.addColorStop(1, 'rgba(255,255,255,0.06)');
+    c.fillStyle = gl;
+    rr(c, 5, 4, w - 10, h * 0.44, r * 0.8);
     c.fill();
+    // heller Innenrand unten
+    c.strokeStyle = 'rgba(255,255,255,0.18)';
+    c.lineWidth = 1.5;
+    rr(c, 3, 3, w - 6, h - 7, r - 2);
+    c.stroke();
   });
 
   const cont = scene.add.container(x, y);
   const img = pic(scene, 0, -3, key);
   img.setInteractive({ useHandCursor: true });
-  const text = txt(scene, 0, -2, label, opts.fontSize ?? Math.round(h * 0.4), opts.textColor ?? '#ffffff', {
-    stroke: '#00000044',
-    strokeThickness: 3
+  const text = txt(scene, 0, -3, label, opts.fontSize ?? Math.round(h * 0.4), opts.textColor ?? '#ffffff', {
+    stroke: '#00000055',
+    strokeThickness: 4,
+    shadow: { offsetX: 0, offsetY: 2, color: '#00000066', blur: 0, fill: true }
   });
   text.setOrigin(0.5);
   cont.add([img, text]);

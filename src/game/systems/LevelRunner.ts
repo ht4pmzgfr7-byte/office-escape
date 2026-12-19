@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { LevelDefinition, ObstacleType } from '../../config/levels';
-import { OBSTACLE_VISUALS } from '../../config/obstacles';
+import { MOVE_EXTRA_SPEED, OBSTACLE_VISUALS } from '../../config/obstacles';
 import { ObstacleManager } from '../obstacles/ObstacleManager';
 import { Collectibles } from '../obstacles/Collectibles';
 
@@ -8,6 +8,15 @@ import { Collectibles } from '../obstacles/Collectibles';
 export const SPEED_SCALE = 1.5;
 /** Level wirken länger -> mehr Flow, mehr zu "grinden" */
 export const LENGTH_SCALE = 1.6;
+
+export interface RunnerOptions {
+  /** X-Position des Spielers (für Münzbögen an beweglichen Hindernissen) */
+  playerX: number;
+  /** Sprungkraft der gewählten Figur */
+  jumpMult: number;
+  /** Tempo-Faktor der gewählten Figur */
+  speedMult: number;
+}
 
 /**
  * Interpretiert eine LevelDefinition zur Laufzeit und spawnt Hindernisse
@@ -35,7 +44,17 @@ export class LevelRunner {
   public coinsSpawned = 0;
   public doorReady = false;
 
-  constructor(def: LevelDefinition, obstacles: ObstacleManager, items: Collectibles, spawnX: number, groundY: number) {
+  private opts: RunnerOptions;
+
+  constructor(
+    def: LevelDefinition,
+    obstacles: ObstacleManager,
+    items: Collectibles,
+    spawnX: number,
+    groundY: number,
+    opts: RunnerOptions
+  ) {
+    this.opts = opts;
     this.def = def;
     this.obstacles = obstacles;
     this.items = items;
@@ -98,10 +117,8 @@ export class LevelRunner {
       xs.push(x + spacing);
     }
 
-    types.forEach((t, i) => {
-      const o = this.obstacles.spawn(t, xs[i]);
-      this.placeCoins(t, xs[i], o.visual.width);
-    });
+    types.forEach((t, i) => this.obstacles.spawn(t, xs[i]));
+    this.placeCoins(types, xs);
     this.lastType = types[types.length - 1];
 
     this.spawnedCount++;
@@ -131,14 +148,30 @@ export class LevelRunner {
     }
   }
 
-  /** Münzen: Bogen über Bodenhindernissen (zeigt die Sprungbahn), Reihe unter Rutsch-Hindernissen */
-  private placeCoins(type: ObstacleType, x: number, width: number) {
-    const v = OBSTACLE_VISUALS[type];
-    if (v.requiredAction === 'slide' || v.requiredAction === 'either') {
-      this.coinsSpawned += this.items.coinLine(x - width * 0.5 - 20, this.groundY - 14, 4, 34);
-    } else if (Math.random() < 0.8) {
-      const peak = Math.min(v.height + 46, 128);
-      this.coinsSpawned += this.items.coinArc(x, 5, 40, this.groundY - 28, peak - 20);
+  /**
+   * Münzen:
+   *  - Reihe unter Rutsch-Hindernissen (auch im Stehen erreichbar)
+   *  - Bogen über Sprung-Hindernissen exakt auf der Flugbahn des Spielers: Wer
+   *    zum richtigen Zeitpunkt abspringt, räumt Hindernis UND Münzen ab.
+   *    Eng stehende Hindernispaare teilen sich einen Bogen.
+   */
+  private placeCoins(types: ObstacleType[], xs: number[]) {
+    const jumpXs: number[] = [];
+    types.forEach((t, i) => {
+      const v = OBSTACLE_VISUALS[t];
+      if (v.requiredAction === 'jump') {
+        // Bewegliche Hindernisse sind schneller als die Welt: Der Spieler ist beim Scheitel
+        // über dem Hindernis, wenn es ihn nach (x - playerX) / (1 + extra) erreicht.
+        const px = this.opts.playerX;
+        jumpXs.push(v.moves ? px + (xs[i] - px) / (1 + MOVE_EXTRA_SPEED) : xs[i]);
+      } else {
+        this.coinsSpawned += this.items.coinLine(xs[i] - v.width * 0.5 - 20, this.groundY - 14, 4, 34);
+      }
+    });
+    if (jumpXs.length > 0 && Math.random() < 0.85) {
+      const apexX = jumpXs.reduce((a, b) => a + b, 0) / jumpXs.length;
+      const speed = this.baseSpeed * this.opts.speedMult;
+      this.coinsSpawned += this.items.coinJumpArc(apexX, speed, this.opts.jumpMult);
     }
   }
 

@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
+// Spiele-Schriften (SIL Open Font License), lokal gebündelt – funktioniert auch offline
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
 import { createGameConfig } from './game/GameConfig';
 import { AudioSystem } from './game/systems/AudioSystem';
 import { INTERRUPT_EVENT } from './game/scenes/GameScene';
+import { initView } from './game/view';
 
 // Fehler sichtbar machen (hilft beim Testen auf dem iPhone ohne Entwicklerkonsole)
 function showError(msg: string) {
@@ -18,17 +23,39 @@ if (!parent) {
   throw new Error('#app Element nicht gefunden');
 }
 
-const game = new Phaser.Game(createGameConfig(parent));
-
 const isPortrait = () => window.innerHeight > window.innerWidth;
 
+// Das Spiel wird erst im Querformat gestartet: Die Spielbreite richtet sich nach dem
+// echten Seitenverhältnis (bildschirmfüllend, ohne Ränder), und die Notch-Abstände
+// stimmen nur im Querformat.
+let game: Phaser.Game | null = null;
+let booting = false;
+function boot() {
+  if (game || booting || isPortrait()) return;
+  booting = true;
+  initView();
+  // Schriften vorab laden, damit schon der erste Text im Spiel richtig gesetzt wird
+  const fontsReady = Promise.race([
+    Promise.all([document.fonts.load('700 24px Fredoka'), document.fonts.load('40px "Lilita One"')]),
+    new Promise(resolve => setTimeout(resolve, 3000))
+  ]).catch(() => undefined);
+  void fontsReady.then(() => {
+    game = new Phaser.Game(createGameConfig(parent as HTMLElement));
+    applyOrientation();
+  });
+}
+
 function applyOrientation() {
+  if (!game) {
+    boot();
+    return;
+  }
   if (isPortrait()) {
     game.events.emit(INTERRUPT_EVENT);
     game.loop.sleep();
   } else {
     game.loop.wake();
-    setTimeout(() => game.scale.refresh(), 60);
+    setTimeout(() => game?.scale.refresh(), 60);
   }
 }
 window.addEventListener('resize', applyOrientation);
@@ -50,12 +77,12 @@ const unlock = () => AudioSystem.unlock();
 // Pause bei App-Wechsel / Tab-Wechsel (wichtig für Mobile UX)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    game.scene.scenes.forEach((scene: Phaser.Scene) => {
+    game?.scene.scenes.forEach((scene: Phaser.Scene) => {
       if (scene.scene.isActive()) scene.scene.pause();
     });
     AudioSystem.suspend();
   } else {
-    game.scene.scenes.forEach((scene: Phaser.Scene) => {
+    game?.scene.scenes.forEach((scene: Phaser.Scene) => {
       if (scene.scene.isPaused()) scene.scene.resume();
     });
     AudioSystem.unlock();

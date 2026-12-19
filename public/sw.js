@@ -1,6 +1,6 @@
 // WICHTIG: Bei jedem neuen Deployment CACHE_VERSION erhöhen (z.B. 'v2' -> 'v3'),
 // damit bereits installierte PWAs auf dem iPhone das Update erhalten.
-const CACHE_VERSION = 'office-escape-v4';
+const CACHE_VERSION = 'office-escape-v5';
 const CACHE_NAME = CACHE_VERSION;
 
 self.addEventListener('install', () => {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { GROUND_Y, makeTex, pic } from '../view';
+import { FONT_BOLD, GROUND_Y, K, makeTex, pic } from '../view';
 import { hex, rr, shade, sphere } from '../art/draw';
+import { COIN_ARC_LIFT, COIN_PICKUP_RADIUS, PLAYER_CENTER_RUN, jumpArc } from '../systems/jumpPath';
 
 export type ItemType = 'coin' | 'boost';
 
@@ -14,25 +15,62 @@ export interface Item {
 }
 
 export function ensureItemTextures(scene: Phaser.Scene) {
-    makeTex(scene, 'it_coin', 26, 26, c => {
-      sphere(c, 13, 13, 11.5, 11.5, 0xffc61a);
-      c.strokeStyle = hex(shade(0xffc61a, -0.35));
-      c.lineWidth = 1.6;
+    // Münze: Randring, geprägte Innenfläche, Glanzbogen und Euro-Zeichen
+    makeTex(scene, 'it_coin', 32, 32, c => {
+      const gold = 0xffc61a;
+      // Außenrand mit diagonalem Verlauf
+      const rim = c.createLinearGradient(4, 3, 28, 29);
+      rim.addColorStop(0, hex(shade(gold, 0.62)));
+      rim.addColorStop(0.5, hex(shade(gold, 0.0)));
+      rim.addColorStop(1, hex(shade(gold, -0.55)));
+      c.fillStyle = rim;
       c.beginPath();
-      c.arc(13, 13, 8.2, 0, Math.PI * 2);
+      c.arc(16, 16, 15, 0, Math.PI * 2);
+      c.fill();
+      // dünne dunkle Kante außen
+      c.strokeStyle = hex(shade(gold, -0.6));
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(16, 16, 14.6, 0, Math.PI * 2);
       c.stroke();
-      c.font = 'bold 13px Arial';
+      // Innenfläche
+      const face = c.createRadialGradient(12, 11, 1, 16, 16, 13);
+      face.addColorStop(0, hex(shade(gold, 0.55)));
+      face.addColorStop(0.5, hex(shade(gold, 0.12)));
+      face.addColorStop(1, hex(shade(gold, -0.18)));
+      c.fillStyle = face;
+      c.beginPath();
+      c.arc(16, 16, 11.6, 0, Math.PI * 2);
+      c.fill();
+      // Prägering (Schatten unten rechts, Licht oben links)
+      c.lineWidth = 1.4;
+      c.strokeStyle = hex(shade(gold, -0.45));
+      c.beginPath();
+      c.arc(16, 16, 11.6, -0.2, Math.PI * 0.95);
+      c.stroke();
+      c.strokeStyle = 'rgba(255,248,200,0.9)';
+      c.beginPath();
+      c.arc(16, 16, 11.6, Math.PI * 1.05, Math.PI * 1.8);
+      c.stroke();
+      // Euro-Zeichen: Schatten, dann helle Fläche
+      c.font = `22px ${FONT_BOLD}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = hex(shade(0xffc61a, -0.5));
-      c.fillText('€', 13.7, 14.2);
-      c.fillStyle = '#fff3b0';
-      c.fillText('€', 13, 13.4);
+      c.fillStyle = hex(shade(gold, -0.55));
+      c.fillText('€', 16.9, 17.6);
+      c.fillStyle = '#fff6c4';
+      c.fillText('€', 16, 16.7);
+      // Glanzpunkt
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      c.beginPath();
+      c.ellipse(9.8, 8.4, 3.2, 1.7, -0.7, 0, Math.PI * 2);
+      c.fill();
     });
     makeTex(scene, 'it_glow', 64, 64, c => {
       const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
-      g.addColorStop(0, 'rgba(255,230,120,0.55)');
-      g.addColorStop(1, 'rgba(255,230,120,0)');
+      g.addColorStop(0, 'rgba(255,226,110,0.7)');
+      g.addColorStop(0.5, 'rgba(255,200,60,0.25)');
+      g.addColorStop(1, 'rgba(255,200,60,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 64, 64);
     });
@@ -83,8 +121,11 @@ export class Collectibles {
   private items: Item[] = [];
   private clock = 0;
 
-  constructor(scene: Phaser.Scene) {
+  private groundY: number;
+
+  constructor(scene: Phaser.Scene, groundY: number = GROUND_Y) {
     this.scene = scene;
+    this.groundY = groundY;
     ensureItemTextures(scene);
   }
 
@@ -93,8 +134,9 @@ export class Collectibles {
     if (!it) {
       const glow = pic(this.scene, x, y, 'it_glow');
       glow.setDepth(24);
-      glow.setAlpha(type === 'boost' ? 0.9 : 0.55);
-      glow.setScale(type === 'boost' ? 1.1 : 0.55);
+      glow.setBlendMode(Phaser.BlendModes.ADD);
+      glow.setAlpha(type === 'boost' ? 0.9 : 0.5);
+      glow.setScale((type === 'boost' ? 2.2 : 1.15) / K);
       const img = pic(this.scene, x, y, type === 'coin' ? 'it_coin' : 'it_boost');
       img.setDepth(25);
       it = { img, glow, type, active: true, baseY: y, phase: Math.random() * 6 };
@@ -116,13 +158,16 @@ export class Collectibles {
     return count;
   }
 
-  coinArc(cx: number, count: number, gap: number, baseY: number, height: number): number {
-    for (let i = 0; i < count; i++) {
-      const t = count === 1 ? 0.5 : i / (count - 1);
-      const y = baseY - Math.sin(t * Math.PI) * height;
-      this.spawn('coin', cx + (i - (count - 1) / 2) * gap, y);
+  /**
+   * Münzbogen exakt auf der Flugbahn des Spielers: Scheitelpunkt bei apexX.
+   * speed = Weltgeschwindigkeit (px/s), jumpMult = Sprungkraft der Figur.
+   */
+  coinJumpArc(apexX: number, speed: number, jumpMult: number): number {
+    const pts = jumpArc(speed, jumpMult);
+    for (const p of pts) {
+      this.spawn('coin', apexX + p.dx, this.groundY - PLAYER_CENTER_RUN - p.h * COIN_ARC_LIFT);
     }
-    return count;
+    return pts.length;
   }
 
   update(
@@ -153,9 +198,10 @@ export class Collectibles {
       if (it.type === 'coin') {
         // Münzen drehen sich (gespielte 3D-Drehung)
         const sx = Math.max(0.18, Math.abs(Math.cos(this.clock * 0.007 + it.phase)));
-        it.img.setScale(sx / 2, 0.5);
+        it.img.setScale(sx / K, 1 / K);
+        it.glow.setAlpha(0.38 + 0.2 * Math.sin(this.clock * 0.006 + it.phase));
       } else {
-        it.img.setScale(0.5 + Math.sin(this.clock * 0.008) * 0.03);
+        it.img.setScale((1 + Math.sin(this.clock * 0.008) * 0.06) / K);
         it.img.setRotation(Math.sin(this.clock * 0.004) * 0.12);
       }
 
@@ -164,7 +210,7 @@ export class Collectibles {
         continue;
       }
 
-      const r = it.type === 'coin' ? 34 : 44;
+      const r = it.type === 'coin' ? COIN_PICKUP_RADIUS : 46;
       const ddx = x - player.x;
       const ddy = y - player.y;
       if (ddx * ddx + ddy * ddy < r * r) {
